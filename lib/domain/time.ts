@@ -12,6 +12,9 @@ export function nextWeekday(iso: string, weekday: number): string {
   return addDays(iso, gap);
 }
 
+/** The Monday that starts a date’s week */
+export const mondayOf = (iso: string) => addDays(iso, -((toDate(iso).getUTCDay() + 6) % 7));
+
 const longDate = new Intl.DateTimeFormat("en-IN", {
   weekday: "long",
   day: "numeric",

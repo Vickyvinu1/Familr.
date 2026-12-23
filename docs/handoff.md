@@ -20,7 +20,7 @@ The chosen name and archway artwork supersede early naming and design exploratio
 | Supabase for the database | Vinayak, by choosing its skills | Row-level security fits the consent rules. |
 | Next.js, React, TypeScript, plain CSS | Claude, open to change | Follows DESIGN.md and the Vercel skills. |
 | Claude Opus 5.6 for explanations | Claude, open to change | One short call, only when someone asks. It needs 30-day data retention at Anthropic. |
-| Communities, City Buddy, rewards and paid experiences left out | Claude, open to change | Each needs an operating decision first. |
+| Communities, City Buddy, rewards and paid experiences left out | Claude, replaced the same day | Each needed an operating decision first. Vinayak then asked for everything to be built. |
 | Private preview on Vercel before anything public | Vinayak | See it online first. Vercel sign-in covers every address. Vercel has no access to the repository yet, so commit `dbe0bc4` was deployed directly and later commits do not go online by themselves. |
 | Build the live backend on Supabase | Vinayak | Real accounts, places and waitlists. The demo stays as it was for the case study. |
 | Email sign-in without passwords | Claude, open to change | Nothing to remember or leak. The app accepts the emailed link or a code. |
@@ -29,15 +29,36 @@ The chosen name and archway artwork supersede early naming and design exploratio
 | Free Supabase plan, hosted in Mumbai | Claude, open to change | Closest region to Bengaluru, at no cost. Free projects pause when unused. |
 | A general “copy a link to familr”, no event or circle invitations | Claude, open to change | Supports word of mouth within the ban on external invitations. |
 
-**AI limits:** it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message.
+| Build all eight modules, in the demo and the live version | Vinayak | Everything in the product note can be tried. Operating rules are marked assumptions, below. |
+| Paid experiences stay closed in the live version | Claude, open to change | Real money needs an answer on payments, refunds and commission. Creators can apply. The switch is `private.switches`. |
+| Real places with a source and a date on each | Claude, open to change | Nobody should go looking for somewhere made up. Facts come from public pages, and nobody has visited for familr. |
+| The companion suggests from a list and decides nothing | Claude, open to change | Keeps to “explain fit and trade-offs”. It can only point to plans, places and communities that exist. Without a key it matches words, and says so. |
+| Send sign-in emails from a TruLight address | Vinayak | The built-in sender allows a few emails an hour and has no code. Waiting for the address and its host. |
 
-**Not verified:** a live AI answer (no key was available), and a sign-in email from the hosted project. Sign-in and the whole journey were tested against the real auth and data servers on a local machine, and the hosted database matches that one. AI explanations are off in the live version. No newcomer has tried either version.
+### Assumptions until Vinayak confirms them
 
-**Hosted sign-in setup:** in Supabase, add the site’s address under Authentication, URL Configuration. The built-in email sender only writes to members of the Supabase organisation, a few times an hour, with a link and no code. A custom email sender removes those limits, so nobody outside the team can sign in until there is one.
+The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is in `supabase/migrations/2026122306*_product_*.sql`. Change both together.
 
-**Live preview:** the Vercel project `familr-live`, behind Vercel sign-in like the demo. It was deployed from commit `8d6af22` and does not update by itself. As a signed-out visitor, the hosted database returns the places to go alone and refuses profiles, places, saved items and visits.
+| Area | Working rule |
+|---|---|
+| Contributions | Hosting, a helpful answer, buddy help and giving away a paid place each earn 10 credits and 20 experience points. Up to 3 a week earn credits. |
+| Taking part | 10 points for a plan, 5 for going alone. 10 credits after the 1st, 5th, 10th, 25th and 50th shared activity. |
+| Credits | Expire after 180 days, oldest first. Pay It Forward is for a member’s first 90 days, once every 30 days. |
+| City Buddy | The team approves each volunteer. The buddy offers without seeing a name, then the newcomer accepts. Two open requests at a time. A request lasts 14 days, and help 30. |
+| Conversations | Mutual connections, circles, buddy matches and people with a place. A plan’s conversation closes 7 days after it. |
+| New communities | After 3 contributions, or when 5 people ask for the same thing. The team approves each one. |
+| Safety | Three reports hide something until a person reviews it. Three absences in 90 days give a reminder. A pause lasts 30 days. One appeal, which goes back to the safety team. |
+| Paid experiences | Verified individuals only, up to ₹5,000 a place. |
 
-**Before real users:** a custom email sender, real places to replace the made-up ones, reporting and moderation, age checks beyond a tick box, data retention, and a limit on AI requests per visitor. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
+**AI limits:** for explanations it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message. The companion sends what the member typed and the list of what’s on familr, without a name, and familr doesn’t store it.
+
+**Not verified:** a live AI answer (no key was available), and a full sign-in on the hosted site. On 23 December an emailed link was requested on a computer and opened on a phone, which can’t sign in the computer. The built-in sender then hit its hourly limit. Sign-in and the whole journey were tested against the real auth and data servers on a local machine, and the hosted database matches that one. AI explanations are off in the live version. No newcomer has tried either version.
+
+**Hosted sign-in setup:** in Supabase, add the site’s address under Authentication, URL Configuration. The built-in email sender only writes to members of the Supabase organisation, a few times an hour, with a link and no code. Set `NEXT_PUBLIC_SIGN_IN_CODE=1` only once the emails carry a code (use `supabase/templates/sign-in.html`). A custom email sender removes those limits, so nobody outside the team can sign in until there is one.
+
+**Live preview:** the Vercel project `familr-live`, behind Vercel sign-in like the demo. It is deployed from a chosen commit and does not update by itself. As a signed-out visitor, the hosted database returns the places to go alone and refuses profiles, places, saved items and visits.
+
+**Before real users:** a custom email sender, at least one person on the safety team (added by hand to `private.staff`), a way to check buddies and creators, partners for the benefits list, a visit to each place, age checks beyond a tick box, and data retention. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
 
 ## Suggested first build and acceptance tests
 
@@ -53,6 +74,6 @@ Use deterministic demo data until backend decisions are approved. Distinguish wa
 
 ## Unresolved work
 
-Validate pilot localities, supply and scope with newcomers. Decide buddy eligibility, private routing, escalation and appeals before real matching. Confirm credit fulfilment, expiry, creator verification, refunds and commissions before commercial launch. Decide hosting and data retention separately.
+Validate pilot localities, supply and scope with newcomers. Confirm the assumptions above. Decide how buddies and creators are checked and who answers reports before real matching. Confirm credit fulfilment, refunds and commissions before commercial launch. Decide hosting and data retention separately.
 
 Track first useful action, waitlist conversion, repeat attendance with familiar people, voluntary reconnection, solo repeat routines and self-reported belonging. Confirm definitions and targets through research.

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Social } from "@/lib/domain/social-types";
 import {
   INTERESTS, LOCALITIES,
   type Cost, type DemandEntry, type Interest, type Locality, type Outing, type OutingScene, type Person,
@@ -21,7 +22,7 @@ type StageRow = CostRow & {
 };
 type PlanRow = {
   id: number; host_id: string; title: string; summary: string; interest: Interest; locality: Locality;
-  format: Plan["format"]; cancelled_at: string | null; stages: StageRow[];
+  format: Plan["format"]; cancelled_at: string | null; circle_id: number | null; free_places_left: number; stages: StageRow[];
 };
 type PlaceRow = {
   stage_id: number; status: "waitlisted" | "offered" | "confirmed" | "cancelled"; offer_expires_at: string | null; stages: { plan_id: number } | null;
@@ -29,9 +30,10 @@ type PlaceRow = {
 type OutingRow = CostRow & {
   id: string; title: string; summary: string; interest: Interest; locality: Locality; scene: OutingScene | null;
   best_from: string; best_to: string; minutes: number; good_for: string; tip: string;
+  address: string; hours: string; closed_on: number | null; source_name: string; source_url: string; checked_on: string | null;
 };
 type ReconnectionRow = {
-  plan_id: number; skipped: boolean; joined_circle: boolean | null; person_id: string | null; first_name: string | null; person_joined_circle: boolean;
+  plan_id: number; skipped: boolean; person_id: string | null; first_name: string | null;
 };
 
 export type Rows = {
@@ -45,12 +47,22 @@ export type Rows = {
   demand: DemandEntry[];
   totals: Array<DemandEntry & { people: number | null }>;
   hosts: Array<{ id: string; first_name: string }>;
-  people: Array<{ plan_id: number; member_id: string; first_name: string }>;
+  people: Array<{ plan_id: number; member_id: string; first_name: string; about: string }>;
   reconnections: ReconnectionRow[];
+  /** Already in the shape the screens use. Guests get communities and posts only. */
+  social: Partial<Social>;
 };
 
+/** Before anything has loaded, and for whatever a guest can’t see. */
+export const emptySocial = (): Social => ({
+  communities: [], posts: [], proposals: [], circles: [], circlesDeclined: [], messages: {}, unread: {}, blocked: [], buddy: null, requests: [],
+  openRequests: [], awards: [], benefits: [], redemptions: [], pool: 0, poolOpen: false, intentions: [],
+  settings: { about: "", suggestions: true, motivation: "experiences", challenge: null, challengeOn: null },
+  creator: null, paidOpen: false, notes: [], thanked: [], feedbackGiven: [], absences: [], markedAbsent: [], freeStages: [], standings: [], staff: false, desk: [],
+});
+
 const NONE: Omit<Rows, "plans" | "outings"> = {
-  account: null, profile: null, places: [], saved: [], visits: [], demand: [], totals: [], hosts: [], people: [], reconnections: [],
+  account: null, profile: null, places: [], saved: [], visits: [], demand: [], totals: [], hosts: [], people: [], reconnections: [], social: {},
 };
 
 /** Everything the screens need, in as few round trips as the rules allow. */
@@ -66,17 +78,18 @@ export async function readRows(client: SupabaseClient): Promise<Rows> {
   const readPlans = (ids: number[]) => {
     const open = `ends_at.gte.${new Date().toISOString()}`;
     return rows<PlanRow[]>(
-      client.from("plans").select("*,stages(*,places_left)").or(ids.length ? `${open},id.in.(${ids.join(",")})` : open).order("id").limit(MAX_PLANS),
+      client.from("plans").select("*,free_places_left,stages(*,places_left)").or(ids.length ? `${open},id.in.(${ids.join(",")})` : open).order("id").limit(MAX_PLANS),
     );
   };
   const outings = rows<OutingRow[]>(client.from("outings").select("*").order("position"));
+  const readSocial = () => rows<Partial<Social>>(client.rpc("social"));
   if (!account) {
-    const [plans, places] = await Promise.all([readPlans([]), outings]);
-    return { ...NONE, plans, outings: places };
+    const [plans, places, social] = await Promise.all([readPlans([]), outings, readSocial()]);
+    return { ...NONE, plans, outings: places, social };
   }
 
   await rows(client.rpc("pass_on_expired_offers"));
-  const [profile, places, saved, visits, demand, totals, people, reconnections] = await Promise.all([
+  const [profile, places, saved, visits, demand, totals, people, reconnections, social] = await Promise.all([
     rows<Rows["profile"]>(client.from("profiles").select("first_name").eq("id", account.id).maybeSingle()),
     rows<PlaceRow[]>(client.from("places").select("stage_id,status,offer_expires_at,stages(plan_id)").neq("status", "cancelled")),
     rows<Rows["saved"]>(client.from("saved_items").select("item_id").order("saved_at")),
@@ -85,11 +98,12 @@ export async function readRows(client: SupabaseClient): Promise<Rows> {
     rows<Rows["totals"]>(client.rpc("demand_totals")),
     rows<Rows["people"]>(client.rpc("my_plan_people")),
     rows<ReconnectionRow[]>(client.rpc("my_reconnections")),
+    readSocial(),
   ]);
   const plans = await readPlans([...new Set(places.flatMap((place) => place.stages?.plan_id ?? []))]);
   const hostIds = [...new Set(plans.map((plan) => plan.host_id))];
   const hosts = hostIds.length ? await rows<Rows["hosts"]>(client.from("profiles").select("id,first_name").in("id", hostIds)) : [];
-  return { account, plans, outings: await outings, profile, places, saved, visits, demand, totals, hosts, people, reconnections };
+  return { account, plans, outings: await outings, profile, places, saved, visits, demand, totals, hosts, people, reconnections, social };
 }
 
 const toCost = ({ cost_kind: kind, amount_rupees: amount }: CostRow): Cost => (kind === "free" ? { kind } : { kind, amount });
@@ -135,13 +149,15 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       attendeeIds: rows.people.flatMap((person) => (person.plan_id === row.id ? person.member_id : [])),
       stages: [toStage(first), ...rest.map(toStage)],
       ...(cancelled ? { cancelled } : {}),
+      ...(row.circle_id === null ? {} : { circleId: String(row.circle_id) }),
+      ...(row.format === "paid" ? { freePlaces: row.free_places_left } : {}),
     }];
   });
 
   const people: Record<string, Person> = {};
   const add = (id: string, name: string, note = "") => { people[id] ??= { id, name, note }; };
   rows.hosts.forEach((host) => { if (host.id !== me) add(host.id, host.first_name); });
-  rows.people.forEach((person) => add(person.member_id, person.first_name));
+  rows.people.forEach((person) => add(person.member_id, person.first_name, person.about));
 
   const reconnections: State["reconnections"] = {};
   for (const row of rows.reconnections) {
@@ -151,11 +167,11 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       add(row.person_id, row.first_name);
     }
   }
-  // The circle on screen belongs to the latest plan with a match
-  const starts = new Map(rows.plans.map((plan) => [plan.id, Math.min(...plan.stages.map((stage) => Date.parse(stage.starts_at)))]));
-  const matched = rows.reconnections.filter((row) => row.person_id).sort((a, b) => (starts.get(b.plan_id) ?? 0) - (starts.get(a.plan_id) ?? 0));
-  const circle = matched.filter((row) => row.plan_id === matched[0]?.plan_id);
-  const joined = circle[0]?.joined_circle ?? null;
+  const social = { ...emptySocial(), ...rows.social };
+  // People met through communities, circles and buddies can be reported or blocked too
+  for (const circle of social.circles) circle.members.forEach((member) => add(member.id, member.name));
+  for (const { authorId, author } of social.posts.flatMap((post) => [post, ...post.replies])) if (authorId && authorId !== "you") add(authorId, author);
+  for (const request of social.requests) if (request.person) add(request.person.id, request.person.name, request.person.about);
 
   const visits: State["visits"] = {};
   for (const visit of rows.visits) (visits[visit.outing_id] ??= []).push(visit.visited_on);
@@ -174,6 +190,7 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       ...(row.scene ? { scene: row.scene } : {}),
       bestFrom: row.best_from.slice(0, 5), bestTo: row.best_to.slice(0, 5), minutes: row.minutes,
       cost: toCost(row), goodFor: row.good_for, tip: row.tip,
+      ...(row.checked_on ? { place: { address: row.address, hours: row.hours, closedOn: row.closed_on, source: { name: row.source_name, url: row.source_url }, checkedOn: row.checked_on } } : {}),
     })),
     people,
     // These totals already include the member’s own requests
@@ -185,8 +202,7 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
     released: {},
     demand: rows.demand,
     reconnections,
-    circle: joined === null ? "none" : joined ? "joined" : "declined",
-    circleIds: circle.flatMap((row) => (row.person_joined_circle && row.person_id ? row.person_id : [])),
+    social,
     visits,
   };
 }

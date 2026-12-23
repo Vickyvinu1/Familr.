@@ -1,6 +1,7 @@
 import { DEMO_END } from "@/lib/demo/catalogue";
 import { mutualChoices } from "@/lib/demo/people";
-import { attended, connections, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIsPast } from "./selectors";
+import { attended, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIsPast } from "./selectors";
+import { advanceSocial, settle, socialTransition } from "./social";
 import { addDays, nextWeekday } from "./time";
 import type { Command, Plan, PlanDraft, Result, Stage, StageStatus, State } from "./types";
 
@@ -48,12 +49,13 @@ export function transition(state: State, command: Command): Result {
       return done({ ...next, released: { ...state.released, [command.stageId]: released } });
     }
     case "confirm":
-      return confirm(state, command.stageIds);
+      return confirm(state, command.stageIds, command.free ?? false);
     case "cancel-place": {
       const found = openStage(state, command.stageId);
       if ("ok" in found) return found;
       if (state.stages[command.stageId] !== "confirmed") return fail("You don’t have a place to cancel.");
-      return done(withStage(state, command.stageId, "cancelled"));
+      const freeStages = state.social.freeStages.filter((id) => id !== command.stageId);
+      return done(withStage({ ...state, social: { ...state.social, freeStages } }, command.stageId, "cancelled"));
     }
     case "register-demand": {
       const { interest, locality, slot } = command.entry;
@@ -87,14 +89,11 @@ export function transition(state: State, command: Command): Result {
       if (command.personIds.some((id) => !present.has(id))) return fail("Choose from people who took part.");
       return done(withReconnection(state, plan.id, mutualChoices(command.personIds), false));
     }
-    case "answer-circle":
-      if (connections(state).length === 0) return fail("A circle starts with at least one mutual connection.");
-      return done({ ...state, circle: command.join ? "joined" : "declined" });
     case "log-visit": {
       if (!findOuting(state, command.outingId)) return fail("We couldn’t find that.");
       const visits = state.visits[command.outingId] ?? [];
       if (visits.includes(state.today)) return done(state);
-      return done({ ...state, visits: { ...state.visits, [command.outingId]: [...visits, state.today] } });
+      return done(settle({ ...state, visits: { ...state.visits, [command.outingId]: [...visits, state.today] } }));
     }
     case "demo-release-place": {
       if (state.stages[command.stageId] !== "waitlisted") return fail("Join a waitlist first.");
@@ -106,17 +105,19 @@ export function transition(state: State, command: Command): Result {
     }
     case "demo-advance":
       return advance(state);
+    default:
+      return socialTransition(state, command);
   }
 }
 
 const isHeld = (status?: StageStatus) => status === "confirmed" || status === "attended";
 const isWaiting = (status?: StageStatus) => status === "waitlisted" || status === "offered";
 
-function openStage(state: State, stageId: string): { stage: Stage } | Extract<Result, { ok: false }> {
+function openStage(state: State, stageId: string): { plan: Plan; stage: Stage } | Extract<Result, { ok: false }> {
   const found = findStage(state, stageId);
   if (!found) return { ok: false, error: { message: "We couldn’t find that plan." } };
   if (stageIsPast(state, found.stage)) return { ok: false, error: { message: "This one is over." } };
-  return { stage: found.stage };
+  return found;
 }
 
 function withStage(state: State, stageId: string, status: StageStatus | undefined): State {
@@ -129,7 +130,7 @@ const withReconnection = (state: State, planId: string, mutualIds: string[], ski
   reconnections: { ...state.reconnections, [planId]: { mutualIds, skipped } },
 });
 
-function confirm(state: State, stageIds: string[]): Result {
+function confirm(state: State, stageIds: string[], free: boolean): Result {
   if (stageIds.length === 0) return fail("Choose at least one part to join.");
   let next = state;
   for (const id of stageIds) {
@@ -139,6 +140,10 @@ function confirm(state: State, stageIds: string[]): Result {
     if (seatsLeft(state, found.stage) === 0) {
       return fail(`${found.stage.title} is full, so nothing was booked. You can join its waitlist.`);
     }
+    if (free) {
+      if (!found.plan.freePlaces) return fail("The free places are taken.");
+      next = { ...next, social: { ...next.social, freeStages: [...next.social.freeStages, id] } };
+    }
     next = withStage(next, id, "confirmed");
   }
   return done(next);
@@ -146,18 +151,23 @@ function confirm(state: State, stageIds: string[]): Result {
 
 function advance(state: State): Result {
   if (state.today >= DEMO_END) return fail("This is the end of the demo. Start over to try another path.");
-  const next = { ...state, today: nextWeekday(state.today, 1) };
+  // Fictional people join the visitor’s plans while time passes
+  const next = advanceSocial(state, { ...state, today: nextWeekday(state.today, 1) });
   const stages: State["stages"] = {};
   for (const [id, status] of Object.entries(state.stages)) {
     const found = findStage(state, id);
     if (!found || !stageIsPast(next, found.stage) || status === "attended") stages[id] = status;
     else if (status === "confirmed") stages[id] = "attended";
   }
-  return done({ ...next, stages });
+  return done(settle({ ...next, stages }));
 }
 
 function draftProblem(state: State, draft: PlanDraft): Result | null {
   if (!draft.title.trim() || draft.title.length > 80) return fail("Give the plan a title of up to 80 characters.", "title");
+  const paid = draft.format === "paid";
+  if (paid && state.social.creator?.status !== "approved") return fail("Paid experiences need a verified creator.", "format");
+  if (paid && !state.social.paidOpen) return fail("Paid experiences aren’t open yet. We’ll let creators know.", "format");
+  if (!Number.isInteger(draft.freePlaces ?? 0) || (draft.freePlaces ?? 0) < 0 || (draft.freePlaces ?? 0) > 5) return fail("Choose between 0 and 5 free places.", "freePlaces");
   for (const [index, stage] of draft.stages.entries()) {
     const at = (name: string) => `stages.${index}.${name}`;
     if (!stage.title.trim()) return fail("Name this part.", at("title"));
@@ -174,10 +184,12 @@ function draftProblem(state: State, draft: PlanDraft): Result | null {
     if (!Number.isInteger(stage.capacity) || stage.capacity < 2 || stage.capacity > 20) {
       return fail("Choose between 2 and 20 people, including you.", at("capacity"));
     }
+    if (paid !== (stage.cost.kind === "price")) return fail("Only a paid experience has a price. Members can share actual costs.", at("cost"));
     if (stage.cost.kind !== "free") {
       const { amount } = stage.cost;
-      if (!Number.isInteger(amount) || amount < 1 || amount > 2000) {
-        return fail("Enter a whole amount from ₹1 to ₹2,000.", at("cost"));
+      const most = paid ? 5000 : 2000;
+      if (!Number.isInteger(amount) || amount < 1 || amount > most) {
+        return fail(`Enter a whole amount from ₹1 to ₹${paid ? "5,000" : "2,000"}.`, at("cost"));
       }
     }
   }
@@ -187,6 +199,15 @@ function draftProblem(state: State, draft: PlanDraft): Result | null {
 function publish(state: State, draft: PlanDraft): Result {
   const problem = draftProblem(state, draft);
   if (problem) return problem;
+  let result = publishOnce(state, draft);
+  for (let week = 1; result.ok && week < (draft.weeks ?? 1); week++) {
+    const [head, ...rest] = draft.stages.map((stage) => ({ ...stage, date: addDays(stage.date, week * 7) }));
+    result = publishOnce(result.state, { ...draft, stages: [head!, ...rest] });
+  }
+  return result;
+}
+
+function publishOnce(state: State, draft: PlanDraft): Result {
   const first = draft.stages[0];
   const title = draft.title.trim();
   const duplicate = state.published.some(
@@ -216,6 +237,8 @@ function publish(state: State, draft: PlanDraft): Result {
     cancellation: "Cancel any time before it starts so someone else can have the place.",
     attendeeIds: [],
     stages: [head!, ...rest],
+    ...(draft.circleId ? { circleId: draft.circleId } : {}),
+    ...(draft.format === "paid" ? { freePlaces: draft.freePlaces ?? 0 } : {}),
   };
   const stages = { ...state.stages };
   for (const stage of plan.stages) stages[stage.id] = "confirmed";

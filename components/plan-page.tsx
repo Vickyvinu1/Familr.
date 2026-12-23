@@ -1,16 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { attended, findOuting, findPlan, hostName, isPast, peopleAt } from "@/lib/domain/selectors";
-import { formatDate, formatRange } from "@/lib/domain/time";
+import { openThreads } from "@/lib/domain/social";
+import { addDays, formatDate, formatRange, formatShortDate, nextWeekday } from "@/lib/domain/time";
 import { LOCALITIES, type Outing, type Plan } from "@/lib/domain/types";
 import { ConfirmButton } from "./confirm-button";
 import { Doorway } from "./doorway";
 import { useFamilr } from "./familr-provider";
+import { TextField } from "./fields";
 import { FitNotes } from "./fit-notes";
 import { Loading } from "./loading";
 import { costText } from "./previews";
+import { Afterwards } from "./afterwards";
 import { Reconnect } from "./reconnect";
+import { Report } from "./safety";
 import { SaveButton } from "./save-button";
 import { StageChoices } from "./stage-choices";
 
@@ -30,11 +35,14 @@ export function PlanPage({ id, aiEnabled }: { id: string; aiEnabled: boolean }) 
   );
 }
 
+const KIND: Record<Plan["format"], string> = { "open-plan": "Open plan", community: "Community activity", paid: "Paid experience" };
+
 function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
   const { state, actions } = useFamilr();
   const past = isPast(state, plan);
   const going = plan.stages.some((stage) => ["confirmed", "attended"].includes(state.stages[stage.id] ?? ""));
   const mine = plan.hostId === "you";
+  const talk = openThreads(state).some(({ key }) => key === `plan-${plan.id}`);
   return (
     <article className="page detail">
       <Doorway className="detail-art" scene={plan.interest} time={plan.stages[0].start} />
@@ -42,8 +50,9 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
         <h1>{plan.title}</h1>
         <p className="lede">{plan.summary}</p>
         <p className="muted">
-          {plan.format === "community" ? "Community activity" : "Open plan"} hosted by {mine ? "you" : hostName(state, plan)}, {LOCALITIES[plan.locality]}
+          {KIND[plan.format]} hosted by {mine ? "you" : hostName(state, plan)}, {LOCALITIES[plan.locality]}
         </p>
+        {plan.circleId ? <p className="muted">Only your circle can see this.</p> : null}
         {mine ? null : <SaveButton id={plan.id} />}
       </header>
 
@@ -56,7 +65,10 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
           </section>
         ) : past ? (
           attended(state, plan) ? (
-            <Reconnect plan={plan} />
+            <>
+              <Reconnect plan={plan} />
+              <Afterwards plan={plan} />
+            </>
           ) : (
             <section className="panel">
               <h2>This one is over</h2>
@@ -67,6 +79,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
         ) : (
           <StageChoices plan={plan} />
         )}
+        {talk && !plan.cancelled ? <Link className="button button-outline" href={`/talk/plan-${plan.id}`}>Talk to the group</Link> : null}
         {mine && !past ? (
           <ConfirmButton
             question="Cancel this plan for everyone?"
@@ -93,6 +106,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
           <h2>Who’s going</h2>
           <People plan={plan} going={going} />
         </section>
+        {mine ? null : <Report kind="plan" id={plan.id} label="Report this plan" />}
       </div>
     </article>
   );
@@ -126,7 +140,7 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
         <h2>{visits.length > 1 ? "This is becoming yours" : "Go whenever you like"}</h2>
         <p>
           {visits.length === 0
-            ? "Nothing to book and nobody to meet. Tell us when you’ve been and we’ll keep it on your Home page."
+            ? "Nothing to book and nobody to meet. Tell us when you’ve been and we’ll keep it in My Journey."
             : visits.length === 1
               ? "You’ve been once. A second visit is usually when a place starts to feel familiar."
               : `You’ve been ${visits.length} times.`}
@@ -134,10 +148,11 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
         {today ? (
           <p className="sent">You went today.</p>
         ) : (
-          <button type="button" className="button" onClick={() => actions.run({ type: "log-visit", outingId: outing.id }, { success: "Nice. It’s on your Home page now." })}>
+          <button type="button" className="button" onClick={() => actions.run({ type: "log-visit", outingId: outing.id }, { success: "Nice. It’s in My Journey now." })}>
             I went today
           </button>
         )}
+        <PlanOuting outing={outing} />
       </section>
       <div className="detail-info">
         <FitNotes item={outing} aiEnabled={aiEnabled} />
@@ -147,11 +162,37 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
             <dt>Best time</dt><dd>{formatRange(outing.bestFrom, outing.bestTo)}</dd>
             <dt>Takes about</dt><dd>{outing.minutes}&nbsp;minutes</dd>
             <dt>Cost</dt><dd>{costText(outing.cost)}</dd>
+            {outing.place ? <><dt>Open</dt><dd>{outing.place.hours}</dd><dt>Address</dt><dd>{outing.place.address}</dd></> : null}
             <dt>Area</dt><dd>{LOCALITIES[outing.locality]}</dd>
             <dt>Good to know</dt><dd>{outing.tip}</dd>
           </dl>
+          {outing.place ? <p className="hint">Details from <a href={outing.place.source.url} target="_blank" rel="noreferrer">{outing.place.source.name}</a>, checked online on {formatShortDate(outing.place.checkedOn)}. We haven’t visited yet, and hours change, so check before you set out.</p> : null}
         </section>
       </div>
     </article>
+  );
+}
+
+/** Putting a solo visit in the week makes it likelier to happen */
+function PlanOuting({ outing }: { outing: Outing }) {
+  const { state, actions } = useFamilr();
+  const [date, setDate] = useState(() => nextWeekday(state.today, 6));
+  const planned = state.social.intentions.filter(({ outingId, date: on }) => outingId === outing.id && on >= state.today);
+  return (
+    <>
+      {planned.map(({ date: on }) => (
+        <p key={on}>
+          On your week for {formatShortDate(on)}.{" "}
+          <button type="button" className="button button-quiet" onClick={() => actions.run({ type: "unplan-outing", outingId: outing.id, date: on }, { success: "It’s off your week." })}>Take it off</button>
+        </p>
+      ))}
+      <details className="more">
+        <summary>Pick a day for it</summary>
+        <form onSubmit={(event) => { event.preventDefault(); actions.run({ type: "plan-outing", outingId: outing.id, date }, { success: `It’s on your week for ${formatShortDate(date)}.` }); }}>
+          <TextField label="Day" type="date" path="outing-date" value={date} min={state.today} max={addDays(state.today, 28)} onValue={setDate} />
+          <button className="button button-outline" type="submit">Add to my week</button>
+        </form>
+      </details>
+    </>
   );
 }

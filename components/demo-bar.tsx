@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { DEMO_END } from "@/lib/demo/catalogue";
 import { findStage } from "@/lib/domain/selectors";
 import { formatDate, nextWeekday } from "@/lib/domain/time";
@@ -11,14 +12,7 @@ export function DemoBar() {
   const waiting = Object.keys(state.stages).filter((id) => state.stages[id] === "waitlisted");
   const next = nextWeekday(state.today, 1);
 
-  if (meta.live) {
-    // Set while the database holds made-up places, so nobody goes looking for them
-    return process.env.NEXT_PUBLIC_SAMPLE_PLACES ? (
-      <aside className="demo-bar" aria-label="About this preview">
-        <p>Preview. The places to go alone are made up. Accounts and plans are real.</p>
-      </aside>
-    ) : null;
-  }
+  if (meta.live) return null;
   return (
     <aside className="demo-bar" aria-label="Prototype controls">
       <details>
@@ -45,6 +39,7 @@ export function DemoBar() {
           ) : (
             <p>This is the last day of the demo.</p>
           )}
+          <Link href="/desk">Open the safety desk</Link>
           <button type="button" onClick={actions.reset}>Start over</button>
         </div>
       </details>

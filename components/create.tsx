@@ -1,28 +1,43 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { demandTotals, SLOTS } from "@/lib/domain/demand";
-import { attended, findPlan } from "@/lib/domain/selectors";
+import { attended, byStart, findPlan } from "@/lib/domain/selectors";
 import { formatDate, formatRange } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
-import { INTERESTS, LOCALITIES, type Cost, type Failure } from "@/lib/domain/types";
+import { INTERESTS, LOCALITIES, type Cost, type Failure, type Plan, type State } from "@/lib/domain/types";
 import { blankForm, breakfastAfter, repeatForm, toDraft, type PlanForm, type StageForm } from "@/lib/plan-form";
 import { useFamilr } from "./familr-provider";
 import { SelectField, TextField } from "./fields";
 import { Loading } from "./loading";
 import { costText } from "./previews";
 
-const FORMATS = { "open-plan": "Open plan, for company this once", community: "Community activity, something regular" };
-const COST_KINDS: Record<Cost["kind"], string> = { free: "Free", share: "Split the actual cost", venue: "Everyone pays the venue" };
+const FORMATS: Record<Plan["format"], string> = { "open-plan": "Open plan, for company this once", community: "Community activity, something regular", paid: "Paid experience, at your price" };
+const COST_KINDS: Record<Exclude<Cost["kind"], "price">, string> = { free: "Free", share: "Split the actual cost", venue: "Everyone pays the venue" };
+
+const WEEKS = { "1": "Just once", "2": "Two weeks running", "3": "Three weeks running", "4": "Four weeks running" };
+
+/** The first plan that wasn’t there before, since a repeat publishes several */
+const newPlan = (before: State, after: State) => {
+  const known = new Set(before.published.map(({ id }) => id));
+  const added = after.published.filter(({ id }) => !known.has(id)).sort(byStart);
+  return (added[0] ?? after.published.at(-1)!).id;
+};
 
 export function Create() {
   const { state, meta } = useFamilr();
-  const repeatId = useSearchParams().get("repeat");
+  const params = useSearchParams();
+  const repeatId = params.get("repeat");
+  const circleId = params.get("circle");
   if (!meta.ready) return <Loading />;
   const source = repeatId ? findPlan(state, repeatId) : undefined;
   const repeating = source && attended(state, source) ? source : undefined;
-  return <CreateForm key={repeating?.id ?? "new"} initial={repeating ? repeatForm(state.today, repeating) : blankForm(state.today)} repeating={Boolean(repeating)} />;
+  const base = repeating ? repeatForm(state.today, repeating) : blankForm(state.today);
+  const inCircle = (id: string | null) => state.social.circles.some((circle) => circle.id === id && circle.status === "joined");
+  const initial = { ...base, circleId: inCircle(circleId) ? circleId! : inCircle(base.circleId) ? base.circleId : "" };
+  return <CreateForm key={repeating?.id ?? "new"} initial={initial} repeating={Boolean(repeating)} />;
 }
 
 function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: boolean }) {
@@ -35,6 +50,13 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
   const previewTitle = useRef<HTMLHeadingElement>(null);
   const set = (change: Partial<PlanForm>) => setForm((current) => ({ ...current, ...change }));
   const draft = toDraft(form);
+  const { creator, paidOpen } = state.social;
+  const canCharge = creator?.status === "approved" && paidOpen;
+  const { paid: paidFormat, ...freeFormats } = FORMATS;
+  const formats: Partial<typeof FORMATS> = canCharge ? { ...freeFormats, paid: paidFormat } : freeFormats;
+  const circles = state.social.circles.filter(({ status }) => status === "joined");
+  const circle = circles.find(({ id }) => id === draft.circleId);
+  const weeks = draft.weeks ?? 1;
 
   useEffect(() => {
     if (previewing) previewTitle.current?.focus();
@@ -60,11 +82,12 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
           {draft.stages.map((stage, index) => (
             <div key={index} className="stage">
               <h3>{stage.title}{index ? " (optional)" : ""}</h3>
-              <p>{formatDate(stage.date)}, {formatRange(stage.start, stage.end)}<br />{stage.venue}<br />{costText(stage.cost)}<br />Up to {stage.capacity} people, including you</p>
+              <p>{formatDate(stage.date)}, {formatRange(stage.start, stage.end)}<br />{stage.venue}<br />{costText(stage.cost)}<br />Up to {stage.capacity} people, including you{draft.freePlaces ? `, with ${draft.freePlaces} free` : ""}</p>
             </div>
           ))}
+          {weeks > 1 ? <p>Repeats every week, {weeks} times in all. People join each one separately.</p> : null}
         </section>
-        <p>{meta.live ? "Anyone can see this plan on Explore. Your first name is shown to members only." : "Members will see your first name and this plan on Explore. In this prototype it stays in your browser."}</p>
+        <p>{circle ? `Only people in ${circle.name} can see this plan.` : meta.live ? "Anyone can see this plan on Explore. Your first name is shown to members only." : "Members will see your first name and this plan on Explore. In this prototype it stays in your browser."}</p>
         <div className="actions">
           <button
             type="button"
@@ -72,7 +95,7 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
             onClick={() =>
               actions.run({ type: "publish", draft }, {
                 success: "Your plan is published.",
-                onDone: (next) => router.push(`/plans/${next.published.at(-1)!.id}`),
+                onDone: (next) => router.push(`/plans/${newPlan(state, next)}`),
               })
             }
           >
@@ -107,28 +130,36 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
           <SelectField label="Area" value={form.locality} options={LOCALITIES} onChange={(value) => value && set({ locality: value })} />
         </div>
         <SelectField
-          label="Kind of plan" value={form.format} options={FORMATS}
+          label="Kind of plan" value={form.format} options={formats as typeof FORMATS}
           onChange={(value) => value && set({ format: value })}
-          hint="Paid experiences need a verified host, which this version doesn’t have."
+          hint={canCharge ? "Only a paid experience can earn you money. Other plans split real costs." : undefined}
         />
-        <StageFields index={0} stage={form.first} error={error} onChange={(first) => set({ first })} />
+        {canCharge ? null : <p className="hint">Good at something? <Link href="/creator">Verified creators can charge for it</Link>.</p>}
+        {circles.length && form.format !== "paid" ? (
+          <SelectField label="Who can join" value={form.circleId} options={Object.fromEntries(circles.map(({ id, name }) => [id, `Only ${name}`]))} empty="Anyone on familr" onChange={(value) => set({ circleId: value })} />
+        ) : null}
+        <StageFields index={0} paid={form.format === "paid"} stage={form.first} error={error} onChange={(first) => set({ first })} />
         {form.second ? (
           <>
-            <StageFields index={1} stage={form.second} error={error} onChange={(second) => set({ second })} />
+            <StageFields index={1} paid={form.format === "paid"} stage={form.second} error={error} onChange={(second) => set({ second })} />
             <button type="button" className="button button-quiet" onClick={() => set({ second: null })}>Remove the second part</button>
           </>
         ) : (
           <button type="button" className="button button-outline" onClick={() => set({ second: breakfastAfter(form.first) })}>Add an optional second part</button>
         )}
+        <div className="field-row">
+          <SelectField label="Repeat it" value={form.weeks} options={WEEKS} onChange={(value) => value && set({ weeks: value })} hint="All dates have to fall in the next four weeks." />
+          {form.format === "paid" ? <TextField label="Free places to give away" path="freePlaces" inputMode="numeric" error={error} value={form.freePlaces} onValue={(freePlaces) => set({ freePlaces })} hint="For people the price would keep away." /> : null}
+        </div>
         <div className="actions"><button className="button" type="submit">Preview plan</button></div>
       </form>
     </div>
   );
 }
 
-type StageFieldsProps = { index: number; stage: StageForm; error: Failure | null; onChange: (stage: StageForm) => void };
+type StageFieldsProps = { index: number; paid: boolean; stage: StageForm; error: Failure | null; onChange: (stage: StageForm) => void };
 
-function StageFields({ index, stage, error, onChange }: StageFieldsProps) {
+function StageFields({ index, paid, stage, error, onChange }: StageFieldsProps) {
   const at = (name: string) => `stages.${index}.${name}`;
   const text = (name: keyof StageForm) => ({
     path: at(name),
@@ -147,9 +178,9 @@ function StageFields({ index, stage, error, onChange }: StageFieldsProps) {
       </div>
       <TextField label="Where to meet" {...text("venue")} maxLength={80} placeholder="The main gate, near the ticket window…" hint="Choose a public place." />
       <div className="field-row">
-        <SelectField label="Cost" value={stage.costKind} options={COST_KINDS} onChange={(value) => value && onChange({ ...stage, costKind: value })} />
-        {stage.costKind === "free" ? null : (
-          <TextField label="Amount each, in ₹" inputMode="numeric" {...text("amount")} path={at("cost")} />
+        {paid ? null : <SelectField label="Cost" value={stage.costKind as keyof typeof COST_KINDS} options={COST_KINDS} onChange={(value) => value && onChange({ ...stage, costKind: value })} />}
+        {!paid && stage.costKind === "free" ? null : (
+          <TextField label={paid ? "Your price each, in ₹" : "Amount each, in ₹"} inputMode="numeric" {...text("amount")} path={at("cost")} />
         )}
         <TextField label="People, including you" inputMode="numeric" {...text("capacity")} />
       </div>

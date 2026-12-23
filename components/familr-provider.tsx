@@ -25,6 +25,8 @@ type FamilrContext = {
     /** Runs a command. Guests are asked to register first, then the command continues. */
     run: (command: Command, options?: RunOptions) => void;
     reset: () => void;
+    /** Looks for what other people did. The demo has nobody else. */
+    refresh: () => void;
     notify: (message: string, tone?: Notice["tone"]) => void;
     signIn: () => void;
     signOut: () => void;
@@ -101,9 +103,17 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
     timer.current = setTimeout(() => setNotice(null), NOTICE_MS);
   }, []);
 
+  // An old or used email link comes back with a reason in the address, which nobody would notice
+  useEffect(() => {
+    if (!live || !/[#&]error(_code)?=/.test(window.location.hash)) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    notify("That link has expired or was already used. Ask for a new one.", "error");
+    setPending({ command: null, options: {} });
+  }, [notify]);
+
   const execute = useCallback(
     async (command: Command, { success, onDone }: RunOptions) => {
-      const saves = live !== null && command.type !== "set-preferences";
+      const saves = live !== null && command.type !== "set-preferences" && command.type !== "read";
       // A second press while the first is on its way would only repeat it
       if (saves && sending.current) return;
       sending.current = saves;
@@ -148,6 +158,9 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
         demo?.reset();
         notify("Started over. Everything is back to day one.");
       },
+      refresh() {
+        if (live) void load();
+      },
       signIn: () => setPending({ command: null, options: {} }),
       async signOut() {
         await live?.account.signOut();
@@ -159,7 +172,7 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
         else notify("Your account and everything in it is deleted.");
       },
     }),
-    [run, notify],
+    [run, notify, load],
   );
   const value = useMemo(() => ({ state, actions, meta: { ready, live: LIVE } }), [state, actions, ready]);
 

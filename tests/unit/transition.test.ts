@@ -178,12 +178,13 @@ describe("reconnection", () => {
 
 describe("circle", () => {
   it("needs a mutual connection", () => {
-    expect(fails(attended(), { type: "answer-circle", join: true }).message).toMatch(/connection/i);
+    expect(fails(attended(), { type: "answer-circle", planId: plan, join: true }).message).toMatch(/connection/i);
   });
   it("can be joined or declined without touching anything else", () => {
     const state = run(attended(), { type: "reconnect", planId: plan, personIds: ["arjun"] });
-    expect(run(state, { type: "answer-circle", join: true }).circle).toBe("joined");
-    expect(run(state, { type: "answer-circle", join: false })).toEqual({ ...state, circle: "declined" });
+    const joined = run(state, { type: "answer-circle", planId: plan, join: true });
+    expect(joined.social.circles).toMatchObject([{ planId: plan, status: "joined", members: [{ id: "arjun" }] }]);
+    expect(run(state, { type: "answer-circle", planId: plan, join: false })).toEqual({ ...state, social: { ...state.social, circlesDeclined: [plan] } });
   });
 });
 

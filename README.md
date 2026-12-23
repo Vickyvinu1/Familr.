@@ -4,7 +4,7 @@
 
 A mobile-first web experience helping adults build a sense of belonging in a new city. The Bengaluru pilot focuses on the first 90 days, then on routines and relationships that keep people coming back.
 
-**Status:** A demo with fictional people, places and plans, and a live version with email sign-in on Supabase. No payments. Both run as private previews on Vercel behind sign-in. Neither is public.
+**Status:** All eight modules of the product note work in both versions: a demo with fictional people, places and plans, and a live one with email sign-in on Supabase and real places. No payments. Both run as private previews on Vercel behind sign-in. Neither is public.
 
 ## Run the prototype
 
@@ -25,9 +25,9 @@ That is the demo. It keeps everything in your browser. To run the live version, 
 | Database rules, including a race for the last place | `npm run test:db` | Postgres 15 or later |
 | Live version against real Supabase auth and data servers, all local | `npm run test:live` | Postgres, plus `AUTH_BIN` and `POSTGREST_BIN` (see `supabase/tests/stack.mjs`) |
 
-**Walk through the demo:** choose badminton, open the Saturday game and join its waitlist. Then open the green bar at the top to free up a place, and later to skip to Monday. Progress stays in your browser. “Start over” clears it.
+**Walk through the demo:** choose badminton, open the Saturday game and join its waitlist. Then open the green bar at the top to free up a place, and later to skip to Monday. Progress stays in your browser. “Start over” clears it. The same bar opens the safety desk, where you can play the reviewer.
 
-**AI explanations** are off until `ANTHROPIC_API_KEY` is set (see [.env.example](.env.example)). They cover the demo plans, not plans a visitor creates.
+**AI** is off until `ANTHROPIC_API_KEY` is set (see [.env.example](.env.example)). Explanations cover the demo plans, not plans a visitor creates. The “Not sure? Talk it through” page works without AI by matching words. With a key, signed-in members of the live version get suggestions from Claude, 20 a day at most.
 
 **Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, live data in `lib/live`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
 

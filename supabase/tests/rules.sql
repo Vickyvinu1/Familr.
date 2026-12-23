@@ -102,6 +102,7 @@ select test.fails($$select public.answer_reconnection(1, array[test.id('farah')]
 -- The day passes.
 reset role;
 update public.stages set starts_at = starts_at - interval '3 days', ends_at = ends_at - interval '3 days';
+update public.plans set ends_at = ends_at - interval '3 days';
 
 select test.act_as('dev');
 select test.fails('select public.confirm_places(array[2])', 'already started', 'past parts can’t be joined');
@@ -130,17 +131,6 @@ select test.act_as('arjun'); insert into public.demand (interest, locality, slot
 select test.act_as('meera');
 select test.is((select people from public.demand_totals()), 3, 'hosts see totals from three people');
 select test.fails($$insert into public.demand (interest, locality, slot, member_id) values ('food', 'hsr', 'sunday-morning', test.id('farah'))$$, 'row-level security', 'nobody asks as someone else');
-
--- Circles
-select test.act_as('meera');
-select test.fails('select public.answer_circle(1, true)', 'mutual connection', 'a circle needs a match');
-select test.act_as('asha');
-select public.answer_circle(1, true);
-select test.is((select person_joined_circle from public.my_reconnections()), false, 'joining alone shows nobody else');
-select test.act_as('farah');
-select test.is((select person_joined_circle from public.my_reconnections()), false, 'someone outside the circle can’t see who joined');
-select public.answer_circle(1, true);
-select test.is((select person_joined_circle from public.my_reconnections()), true, 'two people who joined see each other');
 
 -- Offers that nobody answers, and cancelled plans
 select test.act_as('meera');
@@ -177,7 +167,8 @@ reset role;
 insert into public.outings (id, title, summary, interest, locality, best_from, best_to, minutes, cost_kind, good_for, tip)
 values ('demo-lap', 'Demo lap', 'Flat', 'walks', 'hsr', '06:30', '08:30', 45, 'free', 'Anyone', 'Go twice');
 select test.act_as(null);
-select test.is((select count(*) from public.outings), 1::bigint, 'guests see outings');
+select test.is((select count(*) from public.outings where id = 'demo-lap'), 1::bigint, 'guests see outings');
+select test.is((select count(*) from public.outings where id <> 'demo-lap' and (checked_on is null or source_url = '' or hours = '' or address = '')), 0::bigint, 'every real place says where its facts came from');
 select test.act_as('asha');
 select test.fails($$delete from public.outings$$, 'permission denied', 'only the team changes outings');
 insert into public.visits (member_id, outing_id) values (test.id('asha'), 'demo-lap');
@@ -186,10 +177,12 @@ select test.fails($$insert into public.saved_items (member_id, item_id) values (
 select test.act_as('farah');
 select test.is((select count(*) from public.visits) + (select count(*) from public.saved_items), 0::bigint, 'visits and saved items are private');
 
+\ir product.sql
+
 reset role;
 select test.is((
   select count(*) from pg_proc where pronamespace::regnamespace::text in ('public', 'private') and has_function_privilege('anon', oid, 'execute')
-), 2::bigint, 'guests can call nothing but the count of places left');
+), 6::bigint, 'guests can call nothing but the counts of places left and what guests may read');
 select test.is((select count(*) from pg_tables where schemaname in ('public', 'private') and not rowsecurity), 0::bigint, 'every table has row security');
 select test.is((
   select count(*) from pg_constraint c

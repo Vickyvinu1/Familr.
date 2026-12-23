@@ -136,7 +136,6 @@ start("auth", AUTH_BIN, ["serve"], auth);
 await ready(`http://127.0.0.1:${authPort}/health`);
 
 for (const file of readdirSync(path.join(here, "../migrations")).sort()) sql("-1", "-f", path.join(here, "../migrations", file));
-sql("-f", path.join(here, "../seed.sql"));
 start("data API", POSTGREST_BIN, [], {
   PGRST_DB_URI: `postgres://authenticator@127.0.0.1:${dbPort}/postgres`, PGRST_DB_SCHEMAS: "public", PGRST_DB_ANON_ROLE: "anon",
   PGRST_JWT_SECRET: secret, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: restPort,
