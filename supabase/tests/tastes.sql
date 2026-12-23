@@ -1,0 +1,27 @@
+-- What the assistant may remember
+reset role;
+insert into auth.users (id) values (test.id('ta-one')), (test.id('ta-two'));
+insert into public.profiles (id, first_name) values (test.id('ta-one'), 'One'), (test.id('ta-two'), 'Two');
+select test.act_as('ta-one');
+select public.act_taste('{"type": "keep-taste", "note": " Likes small, quiet places "}');
+select public.act_taste('{"type": "keep-taste", "note": "Likes small, quiet places"}');
+select test.is(public.my_tastes()::text, '["Likes small, quiet places"]', 'a note is kept once, tidied');
+select test.fails(format('select public.act_taste(%L)', jsonb_build_object('type', 'keep-taste', 'note', repeat('x', 121))), 'couldn’t keep', 'a note stays short');
+select test.fails('select public.act_taste(''{"type": "keep-taste", "note": "  "}'')', 'couldn’t keep', 'and isn’t empty');
+select public.act_taste(jsonb_build_object('type', 'keep-taste', 'note', 'Note ' || n)) from generate_series(1, 11) n;
+select test.fails('select public.act_taste(''{"type": "keep-taste", "note": "One more"}'')', '12 notes', 'there are at most 12');
+select test.fails('select * from private.tastes', 'permission denied', 'the table itself is closed');
+select test.act_as('ta-two');
+select public.act_taste('{"type": "drop-taste", "note": "Likes small, quiet places"}');
+select test.is(public.my_tastes()::text, '[]', 'nobody reads anyone else’s notes');
+select test.act_as('ta-one');
+select test.is(jsonb_array_length(public.my_tastes()), 12, 'or removes them');
+select public.act_taste('{"type": "drop-taste", "note": "Note 1"}');
+select test.is(jsonb_array_length(public.my_tastes()), 11, 'a member removes their own');
+reset role;
+set role anon;
+select test.fails('select public.my_tastes()', 'permission denied', 'a visitor has none');
+reset role;
+select test.act_as('ta-one'); select public.delete_account(); reset role;
+select test.is((select count(*)::integer from private.tastes), 0, 'deleting an account deletes its notes');
+delete from auth.users where id = test.id('ta-two');

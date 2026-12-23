@@ -408,6 +408,10 @@ i[data-mark="maybe"] { background: linear-gradient(90deg, var(--terracotta) 50%,
 .links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 progress { width: 100%; max-width: 20rem; height: 0.75rem; accent-color: var(--primary); }
 
+/* Talk it through */
+.said { display: grid; justify-items: end; gap: 0.5rem; width: 100%; }
+.said li { max-width: 85%; padding: 0.5rem 1rem; border-radius: var(--radius-card); background: var(--subtle); overflow-wrap: anywhere; }
+
 /* Nearby and your places */
 .near-ask { width: 100%; }
 .near-link { justify-self: start; }

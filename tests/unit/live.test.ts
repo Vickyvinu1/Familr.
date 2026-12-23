@@ -16,7 +16,7 @@ const plan = (over: Partial<Rows["plans"][number]> = {}): Rows["plans"][number] 
 });
 const rows = (over: Partial<Rows> = {}): Rows => ({
   account: { id: "me", email: "demo@example.test" }, profile: { first_name: "Asha" }, plans: [plan()], outings: [], places: [], saved: [],
-  visits: [], demand: [], totals: [], hosts: [{ id: "host", first_name: "Meera" }], people: [], reconnections: [], social: {}, myPlaces: [], tips: [], ...over,
+  visits: [], demand: [], totals: [], hosts: [{ id: "host", first_name: "Meera" }], people: [], reconnections: [], social: {}, myPlaces: [], tips: [], tastes: [], ...over,
 });
 const place = (stage_id: number, status: Rows["places"][number]["status"], offer_expires_at: string | null = null) => ({ stage_id, status, offer_expires_at, stages: { plan_id: 7 } });
 const state = (over: Partial<Rows> = {}) => toState(rows(over), preferences, NOW);
