@@ -38,7 +38,8 @@ export const peopleAt = (state: State, plan: Plan): Person[] =>
 
 export function connections(state: State): Person[] {
   const ids = new Set(Object.values(state.reconnections).flatMap((entry) => entry.mutualIds));
-  return [...ids].flatMap((id) => state.people[id] ?? []);
+  const blocked = new Set(state.social.blocked.map((person) => person.id));
+  return [...ids].flatMap((id) => (blocked.has(id) ? [] : (state.people[id] ?? [])));
 }
 
 const byStart = (a: Plan, b: Plan) =>

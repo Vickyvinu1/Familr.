@@ -302,6 +302,14 @@ create table private.creators (
   applied_at timestamptz not null default now()
 );
 
+/** How often each member has asked the AI companion today. What they wrote isn’t kept. */
+create table private.companion_uses (
+  member_id uuid not null references public.profiles (id) on delete cascade,
+  used_on date not null,
+  times integer not null,
+  primary key (member_id, used_on)
+);
+
 -- Helpers
 
 create function private.today() returns date language sql stable set search_path = '' as $$ select (now() at time zone 'Asia/Kolkata')::date $$;
@@ -1219,6 +1227,18 @@ begin
     or (m.thread like 'buddy-%' and not exists (select 1 from private.buddy_requests where 'buddy-' || id = m.thread and status = 'matched'));
 end $$;
 
+create function private.use_companion() returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_member uuid := private.member_id();
+  v_times integer;
+begin
+  insert into private.companion_uses values (v_member, private.today(), 1)
+  on conflict (member_id, used_on) do update set times = companion_uses.times + 1 returning times into v_times;
+  -- Assumption: 20 a day, so one account can’t run up the bill
+  if v_times > 20 then raise exception 'That’s a lot of questions for one day. Try again tomorrow.' using errcode = '22023'; end if;
+end $$;
+create function public.use_companion() returns void language sql security invoker set search_path = '' as $$ select private.use_companion() $$;
+
 create function public.act(command jsonb) returns void language sql security invoker set search_path = '' as $$ select private.act(command) $$;
 create function public.social() returns jsonb language sql security invoker set search_path = '' as $$ select private.social() $$;
 
@@ -1231,7 +1251,7 @@ begin
     'today', 'is_staff', 'is_blocked', 'in_circle', 'am_in_circle', 'name_of', 'text_field', 'check_standing', 'slow_down', 'mutuals', 'contributions',
     'check_welcome', 'confirm_places', 'free_places_left', 'check_plan', 'publish_series', 'my_reconnections', 'thread_of', 'my_threads', 'give', 'settle',
     'spend', 'can_use_pool', 'act_community', 'act_circle', 'act_safety', 'set_hidden', 'act_buddy', 'open_requests', 'act_plan', 'act_rewards', 'act_desk',
-    'act', 'communities_for', 'posts_for', 'messages_for', 'unread_for', 'desk', 'social', 'my_plan_people')
+    'act', 'communities_for', 'posts_for', 'messages_for', 'unread_for', 'desk', 'social', 'my_plan_people', 'use_companion')
   loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
@@ -1240,7 +1260,8 @@ revoke execute on function private.publish_plan(jsonb) from authenticated;
 grant execute on function private.free_places_left(bigint), public.free_places_left(public.plans), private.social(), public.social() to anon, authenticated;
 grant execute on function
   private.am_in_circle(bigint), private.confirm_places(bigint[], boolean), public.confirm_places(bigint[], boolean), private.publish_series(jsonb),
-  private.my_reconnections(), public.my_reconnections(), private.my_plan_people(), public.my_plan_people(), private.act(jsonb), public.act(jsonb)
+  private.my_reconnections(), public.my_reconnections(), private.my_plan_people(), public.my_plan_people(), private.act(jsonb), public.act(jsonb),
+  private.use_companion(), public.use_companion()
 to authenticated;
 
 do $$
@@ -1248,7 +1269,7 @@ declare
   t text;
 begin
   foreach t in array array['staff', 'switches', 'decisions', 'communities', 'community_members', 'posts', 'replies', 'circles', 'circle_members', 'messages', 'reads', 'blocks',
-    'reports', 'standings', 'buddies', 'buddy_requests', 'buddy_tried', 'notes', 'settings', 'intentions', 'awards', 'benefits', 'redemptions', 'pool', 'creators']
+    'reports', 'standings', 'buddies', 'buddy_requests', 'buddy_tried', 'notes', 'settings', 'intentions', 'awards', 'benefits', 'redemptions', 'pool', 'creators', 'companion_uses']
   loop
     execute format('alter table private.%I enable row level security', t);
     execute format('revoke all on private.%I from anon, authenticated', t);

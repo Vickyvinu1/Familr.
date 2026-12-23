@@ -61,3 +61,40 @@ export function TextField({ label, path, error, hint, onValue, ...input }: TextP
     </div>
   );
 }
+
+type WordsProps = { label: string; value: string; max: number; onValue: (value: string) => void; hint?: string; rows?: number };
+
+export function WordsField({ label, value, max, onValue, hint, rows = 4 }: WordsProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <textarea id={id} value={value} maxLength={max} rows={rows} aria-describedby={hint ? `${id}-hint` : undefined} onChange={(event) => onValue(event.target.value)} />
+      {hint ? <p id={`${id}-hint`} className="hint">{hint}</p> : null}
+    </div>
+  );
+}
+
+type ChecksProps<T extends string> = { label: string; options: Record<T, string>; value: T[]; onChange: (value: T[]) => void };
+
+export function CheckGroup<T extends string>({ label, options, value, onChange }: ChecksProps<T>) {
+  return (
+    <fieldset>
+      <legend className="legend">{label}</legend>
+      <div className="choices">
+        {(Object.entries(options) as Array<[T, string]>).map(([key, text]) => (
+          <CheckField key={key} checked={value.includes(key)} onChange={(on) => onChange(on ? [...value, key] : value.filter((each) => each !== key))}>{text}</CheckField>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function CheckField({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span>{children}</span>
+    </label>
+  );
+}

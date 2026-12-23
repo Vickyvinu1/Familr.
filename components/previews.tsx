@@ -10,6 +10,7 @@ import { useFamilr } from "./familr-provider";
 
 export function costText(cost: Cost): string {
   if (cost.kind === "free") return "Free";
+  if (cost.kind === "price") return `${formatRupees(cost.amount)} each, set by the creator`;
   return cost.kind === "share" ? `${formatRupees(cost.amount)} each, shared cost` : `About ${formatRupees(cost.amount)}, paid there`;
 }
 
@@ -35,7 +36,7 @@ export function PlanPreview({ plan }: { plan: Plan }) {
         <h3><Link href={`/plans/${plan.id}`}>{plan.title}</Link></h3>
         <p>{formatShortDate(first.date)}, {formatRange(first.start, first.end)}<br />{LOCALITIES[plan.locality]}</p>
         <p className="muted">
-          {costText(first.cost)}<br />
+          {plan.format === "paid" ? "Paid experience, " : ""}{costText(first.cost)}<br />{plan.circleId ? <>Only your circle can see this<br /></> : null}
           {status === "confirmed" ? "You’re going" : status === "waitlisted" ? "You’re on the waitlist" : placesText(seatsLeft(state, first))}
           {rest.length ? `, optional ${rest[0]!.title.toLowerCase()} after` : ""}
         </p>

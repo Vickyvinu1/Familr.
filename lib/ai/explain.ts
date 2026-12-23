@@ -49,7 +49,7 @@ export function parseRequest(body: unknown): ExplainRequest | null {
 const findItem = (id: string) => findPlan(initialState(), id) ?? findOuting(initialState(), id);
 
 const describeCost = (cost: Cost) =>
-  cost.kind === "free" ? "free" : cost.kind === "share" ? `₹${cost.amount} shared cost` : `about ₹${cost.amount}, paid at the venue`;
+  cost.kind === "free" ? "free" : cost.kind === "price" ? `₹${cost.amount}, set by the creator` : cost.kind === "share" ? `₹${cost.amount} shared cost` : `about ₹${cost.amount}, paid at the venue`;
 
 function factsFor({ planId, preferences }: ExplainRequest): string {
   const item = findItem(planId)!;

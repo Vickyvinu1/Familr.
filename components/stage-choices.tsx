@@ -4,25 +4,23 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatRupees } from "@/lib/domain/fit";
 import { seatsLeft, stageIsPast } from "@/lib/domain/selectors";
-import { formatRange, formatShortDate, formatTime } from "@/lib/domain/time";
-import { toLocal } from "@/lib/live/read";
+import { formatRange, formatShortDate } from "@/lib/domain/time";
 import type { Plan, Stage } from "@/lib/domain/types";
 import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { costText, placesText } from "./previews";
+import { formatMoment } from "./when";
 
-const formatMoment = (instant: string) => {
-  const { date, time } = toLocal(instant);
-  return `${formatTime(time)} on ${formatShortDate(date)}`;
-};
 const joinWords = (words: string[]) => new Intl.ListFormat("en-IN").format(words);
 
 function paymentText(stages: Stage[], live: boolean): string {
   const shares = stages.flatMap(({ cost }) => (cost.kind === "share" ? cost.amount : []));
+  const price = stages.flatMap(({ cost }) => (cost.kind === "price" ? cost.amount : []));
   const venue = stages.flatMap(({ cost }) => (cost.kind === "venue" ? cost.amount : []));
   const sum = (amounts: number[]) => formatRupees(amounts.reduce((total, amount) => total + amount, 0));
   const parts = [
-    shares.length ? `${sum(shares)} is your share of the court` : "",
+    shares.length ? `${sum(shares)} is your share of the ${stages.every(({ title }) => /badminton/i.test(title)) ? "court" : "cost"}` : "",
+    price.length ? `${sum(price)} goes to the creator` : "",
     venue.length ? `about ${sum(venue)} is paid at the venue` : "",
   ].filter(Boolean);
   if (parts.length === 0) return "There’s nothing to pay.";
@@ -37,6 +35,7 @@ export function StageChoices({ plan }: { plan: Plan }) {
     (stage) => !stageIsPast(state, stage) && !["confirmed", "waitlisted", "offered"].includes(state.stages[stage.id] ?? "") && seatsLeft(state, stage) > 0,
   );
   const picked = open.filter((stage) => open.length === 1 && plan.stages.length === 1 ? true : chosen.includes(stage.id));
+  const free = plan.format === "paid" && Boolean(plan.freePlaces) && !plan.stages.some((stage) => state.social.freeStages.includes(stage.id));
   const names = joinWords(picked.map((stage) => stage.title.toLowerCase()));
 
   return (
@@ -62,6 +61,7 @@ export function StageChoices({ plan }: { plan: Plan }) {
       </ul>
       {open.length ? (
         <div className="join">
+          {free ? <p>{plan.freePlaces === 1 ? "1 place is" : `${plan.freePlaces} places are`} free, for anyone the price would keep away. Nobody is told who took one.</p> : null}
           {picked.length ? <p>{paymentText(picked, meta.live)}</p> : <p>Choose the part you’d like.</p>}
           <button
             type="button"
@@ -77,6 +77,15 @@ export function StageChoices({ plan }: { plan: Plan }) {
           >
             {picked.length ? `Join ${names}` : "Join"}
           </button>
+          {free ? (
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => actions.run({ type: "confirm", stageIds: open.map((stage) => stage.id), free: true }, { success: `You have a free place for ${joinWords(open.map((stage) => stage.title.toLowerCase()))}.` })}
+            >
+              Take a free place
+            </button>
+          ) : null}
         </div>
       ) : null}
     </section>
@@ -108,7 +117,7 @@ function StageStatus({ stage, plan }: { stage: Stage; plan: Plan }) {
       if (plan.hostId === "you") return <p className="status status-good">You’re hosting, so you have a place.</p>;
       return (
         <>
-          <p className="status status-good">Your place is confirmed.</p>
+          <p className="status status-good">{state.social.freeStages.includes(stage.id) ? "Your free place is confirmed." : "Your place is confirmed."}</p>
           <ConfirmButton
             question={`Give up your place in ${name}?`}
             confirmLabel="Give it up"

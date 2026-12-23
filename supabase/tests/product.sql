@@ -222,6 +222,9 @@ select test.refuses('plan-outing', jsonb_build_object('outingId', 'demo-lap', 'd
 select test.refuses('nonsense', '{}', 'don’t know', 'unknown commands are refused');
 select test.fails('select * from private.messages', 'permission denied', 'nothing private can be read directly');
 
+select public.use_companion() from generate_series(1, 20);
+select test.fails('select public.use_companion()', 'one day', 'the companion has a daily limit');
+
 -- Leaving
 select test.act_as('farah'); select public.delete_account();
 reset role;

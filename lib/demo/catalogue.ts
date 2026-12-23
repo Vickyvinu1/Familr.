@@ -1,6 +1,7 @@
 import { addDays } from "@/lib/domain/time";
 import type { Content, Outing, Plan, State } from "@/lib/domain/types";
 import { PEOPLE } from "./people";
+import { initialSocial } from "./social";
 
 export const DEMO_START = "2027-01-07";
 export const DEMO_END = "2027-02-01";
@@ -127,6 +128,33 @@ function week(index: number): Plan[] {
           cost: { kind: "free" },
           capacity: 12,
           taken: 7,
+        },
+      ],
+    },
+    {
+      id: id("block-printing"),
+      title: "Block printing for a first try",
+      summary: "Print your own tea towel with carved wooden blocks. Kavya has taught this for six years.",
+      interest: "games",
+      locality: "indiranagar",
+      format: "paid",
+      hostId: "kavya",
+      goodFor: "Anyone who likes making things quietly",
+      bring: "Clothes you don’t mind marking.",
+      cancellation: OPEN_CANCELLATION,
+      attendeeIds: ["tara"],
+      freePlaces: 1,
+      stages: [
+        {
+          id: id("block-printing-table"),
+          title: "Workshop",
+          date: on("2027-01-10"),
+          start: "15:00",
+          end: "17:00",
+          venue: "Demo studio, Indiranagar",
+          cost: { kind: "price", amount: 900 },
+          capacity: 8,
+          taken: 5,
         },
       ],
     },
@@ -269,7 +297,7 @@ export function initialState(): State {
     demand: [],
     published: [],
     reconnections: {},
-    circle: "none",
+    social: initialSocial(),
     offerEnds: {},
     visits: {},
   };

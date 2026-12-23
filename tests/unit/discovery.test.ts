@@ -15,7 +15,7 @@ const state = initialState();
 describe("search", () => {
   it("shows this week only, soonest first", () => {
     const { plans } = search(state, prefs());
-    expect(plans).toHaveLength(5);
+    expect(plans).toHaveLength(6);
     expect(plans[0]!.id).toBe("saturday-badminton-1");
   });
   it("treats interest and budget as limits and area as a preference", () => {

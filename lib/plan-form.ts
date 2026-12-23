@@ -19,6 +19,10 @@ export type PlanForm = {
   format: Plan["format"];
   first: StageForm;
   second: StageForm | null;
+  /** Empty when anyone can join */
+  circleId: string;
+  freePlaces: string;
+  weeks: string;
 };
 
 const SATURDAY = 6;
@@ -29,6 +33,8 @@ const START: Record<Slot, { weekday: number; start: string; end: string }> = {
 };
 const PART: Record<Interest, string> = { badminton: "Badminton", food: "Meal", walks: "Walk", games: "Games" };
 
+const OPEN = { circleId: "", freePlaces: "1", weeks: "1" };
+
 export function blankForm(today: string, interest: Interest = "badminton", locality: Locality = "hsr", slot: Slot = "saturday-morning"): PlanForm {
   const { weekday, start, end } = START[slot];
   return {
@@ -38,6 +44,7 @@ export function blankForm(today: string, interest: Interest = "badminton", local
     format: "open-plan",
     first: { title: PART[interest], date: nextWeekday(today, weekday), start, end, venue: "", costKind: "free", amount: "", capacity: "6" },
     second: null,
+    ...OPEN,
   };
 }
 
@@ -54,21 +61,29 @@ export function repeatForm(today: string, plan: Plan): PlanForm {
     start: stage.start,
     end: stage.end,
     venue: stage.venue,
-    costKind: stage.cost.kind,
-    amount: stage.cost.kind === "free" ? "" : String(stage.cost.amount),
+    // A price belongs to its creator, so a repeat by someone else starts from a shared cost
+    costKind: stage.cost.kind === "price" ? "share" : stage.cost.kind,
+    amount: stage.cost.kind === "free" || stage.cost.kind === "price" ? "" : String(stage.cost.amount),
     capacity: String(stage.capacity),
   }));
   const title = weekday === SATURDAY && plan.interest === "badminton" ? "Another Saturday game" : plan.title;
-  return { title, interest: plan.interest, locality: plan.locality, format: "open-plan", first: first!, second: second ?? null };
+  return { title, interest: plan.interest, locality: plan.locality, format: "open-plan", first: first!, second: second ?? null, ...OPEN, circleId: plan.circleId ?? "" };
 }
 
 const toNumber = (text: string) => (text.trim() ? Number(text) : Number.NaN);
 
-function toStage(form: StageForm): StageDraft {
-  const cost: Cost = form.costKind === "free" ? { kind: "free" } : { kind: form.costKind, amount: toNumber(form.amount) };
+function toStage(form: StageForm, paid: boolean): StageDraft {
+  const cost: Cost = paid ? { kind: "price", amount: toNumber(form.amount) } : form.costKind === "free" ? { kind: "free" } : { kind: form.costKind, amount: toNumber(form.amount) };
   return { title: form.title, date: form.date, start: form.start, end: form.end, venue: form.venue, cost, capacity: toNumber(form.capacity) };
 }
 
-export function toDraft({ title, interest, locality, format, first, second }: PlanForm): PlanDraft {
-  return { title, interest, locality, format, stages: second ? [toStage(first), toStage(second)] : [toStage(first)] };
+export function toDraft({ title, interest, locality, format, first, second, circleId, freePlaces, weeks }: PlanForm): PlanDraft {
+  const paid = format === "paid";
+  return {
+    title, interest, locality, format,
+    stages: second ? [toStage(first, paid), toStage(second, paid)] : [toStage(first, paid)],
+    weeks: Number(weeks),
+    ...(circleId && !paid ? { circleId } : {}),
+    ...(paid ? { freePlaces: toNumber(freePlaces) } : {}),
+  };
 }

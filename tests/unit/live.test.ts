@@ -12,12 +12,12 @@ const stage = (id: number, start: string, end: string, left = 1): Rows["plans"][
   venue: "Demo", capacity: 4, places_left: left, cost_kind: "free", amount_rupees: 0,
 });
 const plan = (over: Partial<Rows["plans"][number]> = {}): Rows["plans"][number] => ({
-  id: 7, host_id: "host", title: "Demo plan", summary: "", interest: "walks", locality: "hsr", format: "open-plan", cancelled_at: null,
+  id: 7, host_id: "host", title: "Demo plan", summary: "", interest: "walks", locality: "hsr", format: "open-plan", cancelled_at: null, circle_id: null, free_places_left: 0,
   stages: [stage(2, "10:00", "11:00"), stage(1, "08:00", "09:00")], ...over,
 });
 const rows = (over: Partial<Rows> = {}): Rows => ({
   account: { id: "me", email: "demo@example.test" }, profile: { first_name: "Asha" }, plans: [plan()], outings: [], places: [], saved: [],
-  visits: [], demand: [], totals: [], hosts: [{ id: "host", first_name: "Meera" }], people: [], reconnections: [], ...over,
+  visits: [], demand: [], totals: [], hosts: [{ id: "host", first_name: "Meera" }], people: [], reconnections: [], social: {}, ...over,
 });
 const place = (stage_id: number, status: Rows["places"][number]["status"], offer_expires_at: string | null = null) => ({ stage_id, status, offer_expires_at, stages: { plan_id: 7 } });
 const state = (over: Partial<Rows> = {}) => toState(rows(over), preferences, NOW);
@@ -50,10 +50,15 @@ describe("live state", () => {
     expect(state({ plans: [{ ...cancelled, host_id: "me" }] }).published).toEqual([]);
     expect(state({ plans: [cancelled], places: [place(2, "confirmed")] }).plans[0]?.cancelled).toBe(true);
   });
-  it("shows the circle of the latest match, and only who joined it", () => {
-    const row = { skipped: false, person_id: "dev", first_name: "Dev", plan_id: 7 };
-    expect(state({ reconnections: [{ ...row, joined_circle: null, person_joined_circle: false }] })).toMatchObject({ circle: "none", circleIds: [] });
-    expect(state({ reconnections: [{ ...row, joined_circle: true, person_joined_circle: true }] })).toMatchObject({ circle: "joined", circleIds: ["dev"], reconnections: { 7: { mutualIds: ["dev"] } } });
+  it("keeps a guest’s missing parts empty and knows people met in circles", () => {
+    expect(state().social).toMatchObject({ circles: [], messages: {}, staff: false });
+    const circle = { id: "3", name: "Demo", planId: null, status: "joined" as const, challengeOn: null, members: [{ id: "dev", name: "Dev", status: "joined" as const }] };
+    expect(state({ social: { circles: [circle] } }).people.dev?.name).toBe("Dev");
+  });
+  it("marks a plan as private to a circle, and counts free places only on paid ones", () => {
+    expect(state({ plans: [plan({ circle_id: 3 })] }).plans[0]).toMatchObject({ circleId: "3" });
+    expect(state({ plans: [plan({ format: "paid", free_places_left: 2 })] }).plans[0]?.freePlaces).toBe(2);
+    expect(state().plans[0]).not.toHaveProperty("freePlaces");
   });
   it("tells a short wait from the hourly email limit", () => {
     expect(tooMany("For security purposes, you can only request this after 43 seconds.")).toContain("43 seconds");
