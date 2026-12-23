@@ -22,7 +22,10 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 | Brand system | Create brand theme around it. store all logos images, color schemes, design and texture details in brand_guidelines.md file |
 | Building the prototype | I want to straightaway get into building this product. I want you to use below skills repos for building this: obra/superpowers, anthropics/skills, vercel-labs/agent-skills, vercel-labs/skills, Anthropic Frontend Design, Vercel Agent Skills, Web Design Guidelines, supabase/agent-skills, Supabase PostgreSQL Best Practices |
 | AI scope | Chose “Explain fit and trade-offs” over “Full chat companion” and “No AI yet” |
+| Building the backend | Let's build the backend. Use Supabase for this |
 
 **Building the prototype, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: the app, rules, database design and tests in this repository. Human edits: none yet. Verification: automated tests, screenshots reviewed by Claude. The prompt the product itself sends is `SYSTEM` in `lib/ai/explain.ts`.
+
+**Building the backend, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: sign-in, the live data layer and the second database migration. Human edits: none yet. Verification: database rules, unit, demo browser and live browser tests, plus Supabase’s own security check.
 
 For each new entry include tool, purpose, prompt, result, human edits and verification.

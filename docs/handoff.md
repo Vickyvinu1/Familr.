@@ -22,13 +22,20 @@ The chosen name and archway artwork supersede early naming and design exploratio
 | Claude Opus 5.6 for explanations | Claude, open to change | One short call, only when someone asks. It needs 30-day data retention at Anthropic. |
 | Communities, City Buddy, rewards and paid experiences left out | Claude, open to change | Each needs an operating decision first. |
 | Private preview on Vercel before anything public | Vinayak | See it online first. Vercel sign-in covers every address. Vercel has no access to the repository yet, so commit `dbe0bc4` was deployed directly and later commits do not go online by themselves. |
+| Build the live backend on Supabase | Vinayak | Real accounts, places and waitlists. The demo stays as it was for the case study. |
+| Email sign-in without passwords | Claude, open to change | Nothing to remember or leak. The app accepts the emailed link or a code. |
+| Unanswered offers move on after 12 hours, or when the activity starts | Claude, open to change | One silent person can’t block a waitlist. Expiry runs when any signed-in member opens the app, so it needs no scheduled job. |
+| Only signed-in members see a host’s first name | Claude, open to change | Visitors can judge a plan without seeing who is where. |
+| Free Supabase plan, hosted in Mumbai | Claude, open to change | Closest region to Bengaluru, at no cost. Free projects pause when unused. |
 | A general “copy a link to familr”, no event or circle invitations | Claude, open to change | Supports word of mouth within the ban on external invitations. |
 
 **AI limits:** it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message.
 
-**Not verified:** a live AI answer (no key was available), the schema on a real Supabase project, and Supabase’s current changelog (the site was unreachable from the build environment). The screens are not connected to the database. No newcomer has tried this.
+**Not verified:** a live AI answer (no key was available), and a sign-in email from the hosted project. Sign-in and the whole journey were tested against the real auth and data servers on a local machine, and the hosted database matches that one. AI explanations are off in the live version. No newcomer has tried either version.
 
-**Before real users:** sign-in, connecting the screens to Supabase, offer expiry, reporting and moderation, age checks beyond a tick box, data retention, and a limit on AI requests per visitor.
+**Hosted sign-in setup:** in Supabase, add the site’s address under Authentication, URL Configuration. The free plan’s own email sender does not allow edited templates, so its emails carry a link and no code. A custom email sender removes that limit.
+
+**Before real users:** a custom email sender, real places to replace the made-up ones, reporting and moderation, age checks beyond a tick box, data retention, and a limit on AI requests per visitor. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
 
 ## Suggested first build and acceptance tests
 

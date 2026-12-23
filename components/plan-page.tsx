@@ -17,7 +17,7 @@ import { StageChoices } from "./stage-choices";
 export function PlanPage({ id, aiEnabled }: { id: string; aiEnabled: boolean }) {
   const { state, meta } = useFamilr();
   const plan = findPlan(state, id);
-  const outing = findOuting(id);
+  const outing = findOuting(state, id);
   if (plan) return <PlanDetail plan={plan} aiEnabled={aiEnabled} />;
   if (outing) return <OutingDetail outing={outing} aiEnabled={aiEnabled} />;
   if (!meta.ready) return <Loading />;
@@ -48,7 +48,13 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
       </header>
 
       <div className="detail-action">
-        {past ? (
+        {plan.cancelled ? (
+          <section className="panel">
+            <h2>The host cancelled this plan</h2>
+            <p>It was due on {formatDate(plan.stages[0].date)}. You don’t need to do anything.</p>
+            <Link className="button" href="/explore">Find something else</Link>
+          </section>
+        ) : past ? (
           attended(state, plan) ? (
             <Reconnect plan={plan} />
           ) : (
@@ -74,7 +80,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
       </div>
 
       <div className="detail-info">
-        {past || mine ? null : <FitNotes item={plan} aiEnabled={aiEnabled} />}
+        {past || mine || plan.cancelled ? null : <FitNotes item={plan} aiEnabled={aiEnabled} />}
         <section>
           <h2>Before you go</h2>
           <dl className="facts">
@@ -93,9 +99,10 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
 }
 
 function People({ plan, going }: { plan: Plan; going: boolean }) {
-  const people = peopleAt(plan);
-  if (people.length === 0) return <p>Just you so far.</p>;
+  const { state } = useFamilr();
+  const people = peopleAt(state, plan);
   if (!going) return <p>First names are shown only to people who have a place. The host sees yours when you join.</p>;
+  if (people.length === 0) return <p>Just you so far.</p>;
   return (
     <ul className="people">
       {people.map((person) => <li key={person.id}><strong>{person.name}</strong> <span className="muted">{person.note}</span></li>)}

@@ -11,6 +11,7 @@ import {
 import { exploreHref, readPreferences } from "@/lib/preferences";
 import { useFamilr } from "./familr-provider";
 import { SelectField } from "./fields";
+import { Loading } from "./loading";
 import { OutingPreview, PlanPreview } from "./previews";
 
 export function Explore() {
@@ -27,6 +28,8 @@ export function Explore() {
   useEffect(() => {
     if (meta.ready && linkedKey) actions.run({ type: "set-preferences", preferences: JSON.parse(linkedKey) });
   }, [actions, linkedKey, meta.ready]);
+
+  if (meta.live && !meta.ready) return <Loading />;
 
   function change(update: Partial<Preferences>) {
     const next = { ...preferences, ...update };
@@ -57,7 +60,7 @@ export function Explore() {
 
       {plans.length ? (
         <section>
-          <h2>With other people this week</h2>
+          <h2>{meta.live ? "With other people" : "With other people this week"}</h2>
           <ul className="previews">{plans.map((plan) => <PlanPreview key={plan.id} plan={plan} />)}</ul>
         </section>
       ) : null}

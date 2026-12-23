@@ -4,7 +4,7 @@
 
 A mobile-first web experience helping adults build a sense of belonging in a new city. The Bengaluru pilot focuses on the first 90 days, then on routines and relationships that keep people coming back.
 
-**Status:** First clickable prototype with fictional people, places and plans. No accounts, payments or real bookings. A private preview runs on Vercel behind sign-in. It is not public.
+**Status:** A demo with fictional people, places and plans, and a live version with email sign-in on Supabase. No payments. Both run as private previews on Vercel behind sign-in. Neither is public.
 
 ## Run the prototype
 
@@ -15,18 +15,21 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+That is the demo. It keeps everything in your browser. To run the live version, copy the two Supabase lines from [.env.example](.env.example) into `.env.local`. The database is set up by the files in `supabase/migrations`.
+
 | Check | Command | Needs |
 |---|---|---|
 | Rules and AI safeguards | `npm test` | |
 | Types | `npm run typecheck` | |
 | Whole journey in a browser at 360, 768 and 1440 px, with accessibility checks | `npm run build && npm run test:e2e` | `npx playwright install chromium` once |
 | Database rules, including a race for the last place | `npm run test:db` | Postgres 15 or later |
+| Live version against real Supabase auth and data servers, all local | `npm run test:live` | Postgres, plus `AUTH_BIN` and `POSTGREST_BIN` (see `supabase/tests/stack.mjs`) |
 
-**Walk through it:** choose badminton, open the Saturday game and join its waitlist. Then open the green bar at the top to free up a place, and later to skip to Monday. Progress stays in your browser. “Start over” clears it.
+**Walk through the demo:** choose badminton, open the Saturday game and join its waitlist. Then open the green bar at the top to free up a place, and later to skip to Monday. Progress stays in your browser. “Start over” clears it.
 
 **AI explanations** are off until `ANTHROPIC_API_KEY` is set (see [.env.example](.env.example)). They cover the demo plans, not plans a visitor creates.
 
-**Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
+**Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, live data in `lib/live`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
 
 ## Brand
 

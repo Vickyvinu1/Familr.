@@ -164,7 +164,7 @@ describe("reconnection", () => {
     const state = run(attended(), { type: "reconnect", planId: plan, personIds: ["arjun", "farah"] });
     expect(state.reconnections[plan]).toEqual({ mutualIds: ["arjun"], skipped: false });
     expect(connections(state).map((person) => person.id)).toEqual(["arjun"]);
-    expect(JSON.stringify(state)).not.toContain("farah");
+    expect(JSON.stringify(state.reconnections)).not.toContain("farah");
   });
   it("ignores people who were not there", () => {
     expect(fails(attended(), { type: "reconnect", planId: plan, personIds: ["joseph"] }).message).toMatch(/took part/i);

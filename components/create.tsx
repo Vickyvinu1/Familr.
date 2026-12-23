@@ -26,7 +26,7 @@ export function Create() {
 }
 
 function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: boolean }) {
-  const { state, actions } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<Failure | null>(null);
@@ -64,7 +64,7 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
             </div>
           ))}
         </section>
-        <p>Members will see your first name and this plan on Explore. In this prototype it stays in your browser.</p>
+        <p>{meta.live ? "Anyone can see this plan on Explore. Your first name is shown to members only." : "Members will see your first name and this plan on Explore. In this prototype it stays in your browser."}</p>
         <div className="actions">
           <button
             type="button"
@@ -161,6 +161,7 @@ type DemandProps = { onUse: (interest: keyof typeof INTERESTS, locality: keyof t
 
 function Demand({ onUse }: DemandProps) {
   const { state } = useFamilr();
+  if (demandTotals(state).length === 0) return null;
   return (
     <section className="panel panel-sage">
       <h2>What people are asking for</h2>

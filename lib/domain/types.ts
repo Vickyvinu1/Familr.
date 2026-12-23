@@ -72,6 +72,8 @@ export type Plan = {
   /** Other people taking part */
   attendeeIds: string[];
   stages: [Stage, ...Stage[]];
+  /** The host called it off, and you had a place or were waiting */
+  cancelled?: boolean;
 };
 
 /** Drawings for outings that don’t look like their activity’s usual one. */
@@ -101,11 +103,27 @@ export type DemandEntry = { interest: Interest; locality: Locality; slot: Slot }
 
 export type Reconnection = { mutualIds: string[]; skipped: boolean };
 
-export type State = {
+/** What there is to find and who is taking part. The demo has fixed content, the live app loads it. */
+export type Content = {
+  /** Plans by other hosts */
+  plans: Plan[];
+  outings: Outing[];
+  people: Record<string, Person>;
+  /** Requests from everyone else. No count means fewer than 3. */
+  requests: Array<DemandEntry & { count: number | null }>;
+  /** How far ahead Explore looks */
+  daysAhead: number;
+};
+
+export type State = Content & {
   version: 1;
-  /** Today, in the demo */
+  /** Today in Bengaluru, or in the demo */
   today: string;
+  /** HH:MM */
+  time: string;
   member: { name: string } | null;
+  /** Signed in with this email. The demo has no accounts. */
+  account?: { email: string } | null;
   preferences: Preferences;
   saved: string[];
   stages: Record<string, StageStatus>;
@@ -115,6 +133,10 @@ export type State = {
   published: Plan[];
   reconnections: Record<string, Reconnection>;
   circle: "none" | "joined" | "declined";
+  /** Connections who also joined. Without it, everyone did. */
+  circleIds?: string[];
+  /** When an offered place moves on, by stage. The demo’s offers wait. */
+  offerEnds: Record<string, string>;
   /** Dates each independent outing was done */
   visits: Record<string, string[]>;
 };

@@ -33,7 +33,7 @@ if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
 sql >/dev/null <<'SQL'
 insert into auth.users select md5('racer' || n)::uuid from generate_series(1, 10) n;
 insert into public.profiles (id, first_name) select md5('racer' || n)::uuid, 'Racer' from generate_series(1, 10) n;
-insert into public.plans (host_id, title, interest, locality, format) values (md5('racer1')::uuid, 'Race', 'badminton', 'hsr', 'open-plan');
+insert into public.plans (host_id, title, interest, locality, format, ends_at) values (md5('racer1')::uuid, 'Race', 'badminton', 'hsr', 'open-plan', now() + interval '2 days');
 insert into public.stages (plan_id, position, title, starts_at, ends_at, venue, cost_kind, capacity)
 select max(id), 1, 'Race', now() + interval '1 day', now() + interval '2 days', 'Demo', 'free', 2 from public.plans;
 SQL

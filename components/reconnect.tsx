@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { peopleAt } from "@/lib/domain/selectors";
 import type { Plan } from "@/lib/domain/types";
-import { PEOPLE } from "@/lib/demo/people";
 import { useFamilr } from "./familr-provider";
 
 const list = new Intl.ListFormat("en-IN");
@@ -13,13 +12,13 @@ export function Reconnect({ plan }: { plan: Plan }) {
   const { state, actions } = useFamilr();
   const [chosen, setChosen] = useState<string[]>([]);
   const answer = state.reconnections[plan.id];
-  const people = peopleAt(plan);
+  const people = peopleAt(state, plan);
   const again = <Link className="button button-outline" href={`/create?repeat=${plan.id}`}>Plan another one</Link>;
 
   if (people.length === 0) return <section className="panel"><h2>You did this one</h2>{again}</section>;
 
   if (answer) {
-    const names = answer.mutualIds.flatMap((id) => PEOPLE[id]?.name ?? []);
+    const names = answer.mutualIds.flatMap((id) => state.people[id]?.name ?? []);
     return (
       <section className="panel panel-sage" aria-live="polite">
         <h2>{names.length ? `You and ${list.format(names)} both said yes` : answer.skipped ? "Skipped, and nobody was told" : "Thanks, that’s noted"}</h2>
@@ -73,10 +72,11 @@ export function Reconnect({ plan }: { plan: Plan }) {
 }
 
 function Concern() {
+  const { meta } = useFamilr();
   return (
     <details className="concern">
       <summary>Something didn’t feel right?</summary>
-      <p>In the live product this opens a confidential report to the safety team, separate from everything above. This prototype can’t send reports.</p>
+      <p>{meta.live ? "Reporting inside familr isn’t ready yet. If you’re in danger, call 112." : "In the live product this opens a confidential report to the safety team, separate from everything above. This prototype can’t send reports."}</p>
     </details>
   );
 }
