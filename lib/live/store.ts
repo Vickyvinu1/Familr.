@@ -27,6 +27,13 @@ export type LiveStore = Store & { account: Account; watchSession: () => () => vo
 
 const failed = (message: string): Result => ({ ok: false, error: { message } });
 
+/** One person has to wait seconds between emails. The whole project has an hourly limit, and then waiting a minute doesn’t help. */
+export function tooMany(message: string): string {
+  const seconds = /after (\d+) seconds?/.exec(message)?.[1];
+  if (seconds) return `We’ve just sent you an email. You can ask for another in ${seconds} seconds.`;
+  return "familr has reached its limit of sign-in emails for this hour. Try again in an hour. If you already have an email from us, its link still works for an hour after it was sent.";
+}
+
 /** The database words its own refusals for people. Anything else is a fault, and stays out of sight. */
 export function readable(error: { code?: string; message: string }): string {
   if (["P0001", "P0002", "22023"].includes(error.code ?? "")) return error.message;
@@ -172,9 +179,7 @@ export function createLiveStore(): LiveStore {
           if (error.code === "email_address_not_authorized") {
             return "This preview can only email the familr team so far. Use the address of your Supabase account.";
           }
-          return error.status === 429
-            ? "Too many emails were sent just now. Wait a minute, then try again."
-            : "We couldn’t send an email there. Check the address and try again.";
+          return error.status === 429 ? tooMany(error.message) : "We couldn’t send an email there. Check the address and try again.";
         } catch {
           return TRY_AGAIN;
         }

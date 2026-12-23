@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { seatsLeft, stageIsPast } from "@/lib/domain/selectors";
 import type { Preferences } from "@/lib/domain/types";
 import { toInstant, toLocal, toState, type Rows } from "@/lib/live/read";
-import { readable } from "@/lib/live/store";
+import { readable, tooMany } from "@/lib/live/store";
 
 const NOW = Date.parse("2027-01-09T04:00:00Z"); // 9:30 am in Bengaluru
 const preferences: Preferences = { interest: null, locality: null, company: "any", budget: "any" };
@@ -54,6 +54,10 @@ describe("live state", () => {
     const row = { skipped: false, person_id: "dev", first_name: "Dev", plan_id: 7 };
     expect(state({ reconnections: [{ ...row, joined_circle: null, person_joined_circle: false }] })).toMatchObject({ circle: "none", circleIds: [] });
     expect(state({ reconnections: [{ ...row, joined_circle: true, person_joined_circle: true }] })).toMatchObject({ circle: "joined", circleIds: ["dev"], reconnections: { 7: { mutualIds: ["dev"] } } });
+  });
+  it("tells a short wait from the hourly email limit", () => {
+    expect(tooMany("For security purposes, you can only request this after 43 seconds.")).toContain("43 seconds");
+    expect(tooMany("email rate limit exceeded")).toContain("Try again in an hour");
   });
   it("shows the database’s own refusals and nothing technical", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

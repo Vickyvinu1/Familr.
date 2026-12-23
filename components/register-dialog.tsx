@@ -98,7 +98,7 @@ function LinkStep({ email, onChangeEmail, onCancel }: { email: string; onChangeE
   return (
     <div className="stack">
       <h2 id="register-title" ref={title} tabIndex={-1}>Open the link we’ve emailed you</h2>
-      <p>It’s on its way to {email}. Open it in this browser and you’re signed in. There’s nothing to type here.</p>
+      <p>It’s on its way to {email}. Open it on this device, in this browser. A link opened on your phone signs in your phone, not this page.</p>
       <p className="muted">Nothing after a minute? Check your spam folder. The link works once, for an hour.</p>
       <div className="actions">
         <button className="button button-outline" type="button" onClick={onChangeEmail}>Send again or change email</button>
