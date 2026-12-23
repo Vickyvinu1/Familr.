@@ -10,11 +10,11 @@ const plans=[
 ['Sunrise on the trail','Nandi Hills','Sun · 6:00 am','Outdoors','₹350 travel share','Small group','A morning outing with a small group. Shared travel costs are split at cost.']]
 let state=JSON.parse(localStorage.getItem('familrDemo')||'{"saved":[],"joined":{},"circle":false}'),page='Home',filter='All'
 function persist(){localStorage.setItem('familrDemo',JSON.stringify(state));render()}
-function go(p){dlg.close();page=p;filter='All';render();window.scrollTo(0,0)}
+function unused(p){dlg.close();page=p;filter='All';render();window.scrollTo(0,0)}
 function photo(i,tag=''){return `<span class="photo" style="background-position:${i%3*50}% ${i>2?87:13}%">${tag?'<span class="tag">'+tag+'</span>':''}</span>`}
 function save(i){state.saved=state.saved.includes(i)?state.saved.filter(n=>n!==i):[...state.saved,i];persist();$('#s'+i)?.focus()}
 function card(i){let [t,l,d,c,p,g]=plans[i],on=state.saved.includes(i);return `<div class="card"><button onclick="detail(${i})">${photo(i,state.joined[i]||g)}<span class=when>${i===0&&state.joined[i]==='Breakfast'?'Sat · 9:30 am':d}</span><h3>${t}</h3><span class=meta>${icon('pin')}${l} · ${i===0&&state.joined[i]==='Breakfast'?'Pay at café':p}</span></button><button class=save id=s${i} aria-label="Save ${t}" aria-pressed="${on}" onclick="save(${i})">${icon('Saved',on)}</button></div>`}
-function render(){
+function original(){
 $('nav').innerHTML=['Home','Explore','Plans','Circles'].map(n=>`<button class="${n===page?'on':''}" onclick="go('${n}')">${icon(n)}${n==='Plans'?'My plans':n}</button>`).join('')
 $('#saveNav').innerHTML=icon('Saved',page==='Saved')
 let home=page==='Home',browse=home||page==='Explore',ids=plans.map((_,i)=>i).filter(i=>browse?(filter==='All'||plans[i][3]===filter||filter==='Solo'&&[2,4].includes(i)):page==='Saved'?state.saved.includes(i):!!state.joined[i])
@@ -26,4 +26,3 @@ function show(html){$('article').innerHTML=html;dlg.setAttribute('aria-label',$(
 function detail(i){let [t,l,d,c,p,g,desc]=plans[i],j=state.joined[i];show(photo(i)+`<div class=when>${d} · ${l}</div><h2>${t}</h2><p>${desc}</p><div class=meta>${g} · Demo activity</div>`+(i===0?`<label><input type=checkbox id=game ${j==='Breakfast'?'':'checked'}> 8:00 am · Badminton · ₹200</label><label><input type=checkbox id=meal ${j&&j!=='Badminton'?'checked':''}> 9:30 am · Breakfast · Pay at café</label>`:`<p>${p}</p>`)+(i===2?'<label>Go <select id=mode><option>On my own</option><option>With the group</option></select></label>':'')+`<div role=alert id=error></div><button class=primary onclick="join(${i})">${j?'Update my plan':'Add to my plans'}</button>${j?'<button class=link onclick="delete state.joined['+i+'];persist();dlg.close()">Remove from my plans</button>':''}<p class=meta>Demo only · No booking or payment</p>`);if(i===2&&j)$('#mode').value=j}
 function join(i){let v=i===0?[$('#game').checked?'Badminton':'',$('#meal').checked?'Breakfast':''].filter(Boolean).join(' + '):i===2?$('#mode').value:i===4?'On my own':'Going';if(!v){$('#error').textContent='Choose at least one part of the morning.';return}state.joined[i]=v;persist();show('<h2>Added to my plans</h2><p>'+plans[i][0]+' · '+v+'</p><p>Saved on this browser. No real booking was made.</p><button class=primary onclick="go(&quot;Plans&quot;)">View my plans</button>')}
 function profile(){show('<h2>Vinayak</h2><p>Bengaluru · Demo profile</p><button class=secondary onclick="go(&quot;Saved&quot;)">Saved activities ('+state.saved.length+')</button><button class=primary onclick="go(&quot;Plans&quot;)">My plans</button>')}
-render()
