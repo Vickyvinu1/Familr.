@@ -2,22 +2,22 @@
 
 Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Not merged, and not on the live site. A private staging site runs this branch.
 
-**In short:** all ten are implemented and pass locally. None has been verified on staging: the site is up, but its database is still empty (see Staging). Public rollout is blocked by the plan’s own rule on sample bookings, and by new-member sign-up, which nobody has tried on the hosted version.
+**In short:** all ten are implemented and pass locally. On staging, what a visitor can do is checked and what needs an account isn’t yet (see Staging). Public rollout is blocked by the plan’s own rule on sample bookings, and by new-member sign-up, which nobody has tried on the hosted version.
 
 ## Status
 
 | Ticket | Implemented | Tested locally | Staging | Next action |
 |---|---|---|---|---|
 | F01 Sample inventory | Yes, behind a switch | Yes | Not verified | Decide whether to close made-up plans |
-| F02 Location and fit | Yes | Yes | Not verified | None |
-| F03 Hours | Yes | Yes | Not verified | Confirm hours with each venue |
+| F02 Location and fit | Yes | Yes | Checked signed out | None |
+| F03 Hours | Yes | Yes | Checked signed out | Confirm hours with each venue |
 | F04 Demand form | Yes | Yes | Not verified | None |
-| F05 Onboarding | Yes | Yes | Not verified | Try it with newcomers |
-| F06 Home | Yes | Yes | Not verified | None |
-| F07 Plan details | Yes | Yes | Not verified | Ask hosts of older plans to fill gaps |
+| F05 Onboarding | Yes | Yes | Checked signed out | Try it with newcomers |
+| F06 Home | Yes | Yes | Checked signed out | None |
+| F07 Plan details | Yes | Yes | Checked signed out | Ask hosts of older plans to fill gaps |
 | F08 Sign-in and joining | Yes | Yes | **New-member email and this code not verified** | Sign up on staging with an authorised new address |
 | F09 Measuring | Yes, switched off | Yes | Inactive | Approve retention and consent wording, then switch on |
-| F10 Food | Yes | Yes | Not verified | Record diets, and the missing cuisines, for the real places |
+| F10 Food | Yes | Yes | Checked signed out | Record diets, and the missing cuisines, for the real places |
 
 ## Evidence by ticket
 
@@ -68,7 +68,9 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 Set up on 23 December 2026, on free plans, separate from the live version.
 
 - **Site:** Vercel project `familr-staging`, deployed from `a8bbbcf`, at `familr-staging-tru-light.vercel.app`. Vercel sign-in is set to cover every address. It doesn’t update by itself.
-- **Database:** Supabase project `familr-staging`, still empty. One script, `fill-staging.sql` in the project files, loads the migrations and made-up people, all or nothing. It refuses a database that already has tables. Tested on a local copy: it matches the migrations applied one by one, a failure keeps nothing, and a second run or the live version’s shape is refused unchanged.
+- **Database:** Supabase project `familr-staging`. Vinayak ran `fill-staging.sql` (in the project files) on 23 December 2026: 13 updates, 18 made-up people and their plans.
+- **Checked on staging, signed out, at 360 and 1440 wide:** every main screen opens with no errors. F02 HSR search, F03 closed Monday, F05 choices, F06 Home and its mood buttons, F07 ₹230 warning and F10 food choices behave as they do locally. Visitors read 17 plans and 8 places, and are refused profiles, bookings, demand, visits and saved items. Supabase’s security check found no errors.
+- **Not checked on staging:** anything that needs an account, so joining, “Tell hosts”, publishing and the new-member email.
 - **Email:** Vinayak set the site and redirect addresses, the sender and both templates on 23 December 2026. No email has been sent from there yet.
 
 ## Release steps, when authorised
