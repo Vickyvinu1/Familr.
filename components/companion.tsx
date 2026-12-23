@@ -46,6 +46,13 @@ export function Companion({ ai }: { ai: GeminiMode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [answer, setAnswer] = useState<(Advice & { ai: boolean; counts?: Record<string, string> }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The answer opens below the form, often out of sight, so go to it
+  useEffect(() => {
+    if (!answer) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, [answer]);
   if (!meta.ready) return <Loading />;
   const list = candidates(state);
   const mode = meta.live && state.member ? ai : "off";

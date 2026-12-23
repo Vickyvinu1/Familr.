@@ -28,9 +28,17 @@ export const HELP_FIRST = "That sounds serious, and you deserve a person rather 
 const WORDS: Record<Interest, RegExp> = {
   badminton: /badminton|shuttle|racket|sport|play|game of|exercise|active/i,
   food: /food|eat|breakfast|lunch|dinner|dosa|coffee|hungry|thali|cook|restaurant|café|cafe/i,
-  walks: /walk|park|lake|outdoor|green|nature|fresh air|quiet|run\b|tree/i,
-  games: /board ?game|puzzle|indoor|rain|chess|cards|making/i,
+  walks: /walk|park|lake|outdoor|green|nature|fresh air|quiet|peace|calm|relax|unwind|run\b|tree/i,
+  games: /games?\b|puzzle|indoor|rain|chess|cards|making/i,
 };
+/** “A game of badminton” isn’t about board games */
+const COURT = /badminton|shuttle|racket/i;
+const interestsIn = (text: string) => (Object.keys(WORDS) as Interest[]).filter((interest) => WORDS[interest].test(interest === "games" && COURT.test(text) ? text.replace(/\b(?<!board )games?\b/gi, "") : text));
+
+const COMMON = new Set("about after also around back bengaluru easy feel find first from going good have here home just like little long looking love make maybe more morning evening much near nice other place places really some someone something somewhere than that their them there these they thing things this time today tonight tomorrow want what when where which with would your".split(" "));
+/** Words worth looking for in titles and descriptions, without their plural */
+const wordsIn = (text: string) => [...new Set((text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((word) => !COMMON.has(word)).map((word) => word.replace(/(?<!s)s$/, "")))];
+
 const ALONE = /alone|by myself|on my own|solo|quiet|don’t want company|nobody/i;
 const PEOPLE = /people|friend|meet|company|together|group|lonely|join/i;
 const HELP = /help|how do i|where (do|can)|bus|metro|move|settle|landlord|register|doctor|school/i;
@@ -76,10 +84,12 @@ function match(state: State, text: string, list: Candidate[]): { reply: string; 
     (interests.includes(item.interest) ? 4 : 0) + (locality === item.locality ? 2 : 0) + (free ? (value.kind === "free" ? 2 : -2) : 0);
   const known = new Set(list.map(({ id }) => id));
   const found = [
-    ...(alone && !people ? [] : allPlans(state)).map((plan) => ({ id: `plan-${plan.id}`, score: score(plan, plan.stages[0].cost) + (people ? 3 : 0) + (today && plan.stages[0].date !== state.today ? -5 : 0) })),
-    ...state.outings.map((outing) => ({ id: `outing-${outing.id}`, score: score(outing, outing.cost) + (alone || today ? 3 : 0) })),
-  ].filter(({ id, score: points }) => known.has(id) && points > 1).sort((a, b) => b.score - a.score).slice(0, 3);
-  if (found.length === 0) return { reply: "I couldn’t match that to anything on familr. You could ask people, or start it yourself.", ids: [...state.social.communities.filter(({ interest }) => interest === null).map(({ id }) => `community-${id}`), "create"] };
+    ...(alone && !people ? [] : allPlans(state)).map((plan) => ({ id: `plan-${plan.id}`, title: plan.title, score: score(plan, plan.stages[0].cost) + (people ? 3 : 0) + (today && plan.stages[0].date !== state.today ? -5 : 0) })),
+    ...state.outings.map((outing) => ({ id: `outing-${outing.id}`, title: outing.title, score: score(outing, outing.cost) + (alone || today ? 3 : 0) })),
+  ].filter(({ id, score: points }) => known.has(id) && points > 1).sort((a, b) => b.score - a.score)
+    // A weekly plan once, not three weeks of it
+    .filter(({ title }, index, all) => all.findIndex((each) => each.title === title) === index).slice(0, 3);
+  if (found.length === 0) return { reply: "I couldn’t find that on familr yet. You could ask people, or start it yourself.", ids: [...state.social.communities.filter(({ interest }) => interest === null).map(({ id }) => `community-${id}`), "create"] };
   const reason = [interests.map((interest) => INTERESTS[interest].toLowerCase()).join(" and "), locality ? `around ${LOCALITIES[locality]}` : "", alone ? "that you can do alone" : people ? "with other people" : "", free ? "without spending much" : ""].filter(Boolean).join(", ");
   return { reply: `Here’s what matches${reason ? ` ${reason}` : ""}. You decide.`, ids: found.map(({ id }) => id) };
 }
