@@ -17,7 +17,7 @@ export function DemoBar() {
     <aside className="demo-bar" aria-label="Prototype controls">
       <details>
         <summary>
-          <span>Prototype with fictional people, places and plans.</span>{" "}
+          <span>{state.practice ? `Practising as ${state.member?.name}. Everyone else is an AI member.` : "Prototype with fictional people, places and plans."}</span>{" "}
           <span className="demo-date">Today is {formatDate(state.today)}</span>
         </summary>
         <div className="demo-controls">
@@ -40,7 +40,12 @@ export function DemoBar() {
             <p>This is the last day of the demo.</p>
           )}
           <Link href="/desk">Open the safety desk</Link>
-          <button type="button" onClick={actions.reset}>Start over</button>
+          {state.practice ? (
+            <>
+              <button type="button" onClick={() => actions.practise(state.practice!)}>Start over</button>
+              <button type="button" onClick={actions.leavePractice}>Leave practice</button>
+            </>
+          ) : <button type="button" onClick={actions.reset}>Start over</button>}
         </div>
       </details>
     </aside>

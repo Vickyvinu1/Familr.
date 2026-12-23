@@ -4,6 +4,7 @@ import "@fontsource-variable/dm-sans/wght.css";
 import "./globals.css";
 import { FamilrProvider } from "@/components/familr-provider";
 import { DemoBar } from "@/components/demo-bar";
+import { GuideBar } from "@/components/guide-bar";
 import { SiteHeader, TabBar } from "@/components/navigation";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FamilrProvider>
           <DemoBar />
           <SiteHeader />
+          <GuideBar />
           <main id="main" tabIndex={-1}>{children}</main>
           <TabBar />
         </FamilrProvider>

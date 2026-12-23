@@ -1,5 +1,6 @@
 import { dayStatus, dayText } from "./opening";
 import { DEMO_BUDDY, DEMO_REQUESTS, REQUEST_PEOPLE } from "@/lib/demo/social";
+import { acceptedMembers } from "./practice";
 import { attended, attendedPlans, connections, findOuting, findPlan, isPast, stageIsPast } from "./selectors";
 import { RULES, type Award, type AwardKind, type DeskItem, type Message, type Post, type Social, type SocialCommand } from "./social-types";
 import { addDays, mondayOf } from "./time";
@@ -38,6 +39,7 @@ export function openThreads(state: State): Array<{ key: string; title: string; a
   return [
     ...social.circles.filter((circle) => circle.status === "joined").map((circle) => ({ key: `circle-${circle.id}`, title: circle.name, about: "Your circle" })),
     ...connections(state).map((person) => ({ key: `direct-${person.id}`, title: person.name, about: "You both said you’d meet again" })),
+    ...acceptedMembers(state).map((person) => ({ key: `direct-${person.id}`, title: person.name, about: "An AI member who wrote to you" })),
     ...social.requests.flatMap((request) => (request.status === "matched" && request.person && !blocked.has(request.person.id)
       ? [{ key: `buddy-${request.id}`, title: request.person.name, about: request.role === "asker" ? "Your City Buddy" : "You’re their City Buddy" }] : [])),
     ...plans.map((plan) => ({ key: `plan-${plan.id}`, title: plan.title, about: "Everyone with a place" })),

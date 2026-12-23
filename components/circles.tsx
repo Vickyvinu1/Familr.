@@ -8,10 +8,12 @@ import { openThreads } from "@/lib/domain/social";
 import type { Circle } from "@/lib/domain/social-types";
 import { addDays, formatShortDate } from "@/lib/domain/time";
 import type { Person, State } from "@/lib/domain/types";
+import { AiTag } from "./ai-tag";
 import { Avatar, Avatars } from "./avatar";
 import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { CheckGroup, TextField } from "./fields";
+import { Invitations } from "./invitations";
 import { Loading } from "./loading";
 import { Block, Report } from "./safety";
 import { PageHead } from "./scene";
@@ -30,7 +32,7 @@ export function Circles() {
   if (!meta.ready) return <Loading />;
   const people = connections(state);
   const { circles, circlesDeclined, unread } = state.social;
-  const threads = openThreads(state).filter(({ key }) => !key.startsWith("direct-"));
+  const threads = openThreads(state).filter(({ key }) => !people.some(({ id }) => key === `direct-${id}`));
   const invitations = circles.filter(({ status }) => status === "invited");
   const joined = circles.filter(({ status }) => status === "joined");
   const past = attendedPlans(state);
@@ -41,6 +43,8 @@ export function Circles() {
   return (
     <div className="page narrow">
       <PageHead scene="circles" title="People you’d like to see again">{people.length ? <p className="lede">You’ve each said you’d meet again. Nobody else sees this.</p> : null}</PageHead>
+      <Invitations />
+
       {people.length === 0 && circles.length === 0 ? (
         <section>
           <p className="lede">After you’ve been to something together, you can each say so privately. If you both do, you’ll find each other here.</p>
@@ -96,7 +100,7 @@ export function Circles() {
               <li key={person.id}>
                 <Avatar name={person.name} id={person.id} />
                 <div>
-                  <h3>{person.name}</h3>
+                  <h3>{person.name}{state.practice ? <> <AiTag /></> : null}</h3>
                   {person.note ? <p className="muted">{person.note}</p> : null}
                   <Link href={`/talk/direct-${person.id}`} aria-label={`Message ${person.name}`}>Message</Link>
                   {unread[`direct-${person.id}`] ? <span className="count">{unread[`direct-${person.id}`]} new</span> : null}

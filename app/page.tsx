@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { WelcomeForm } from "@/components/welcome-form";
 
 export default function WelcomePage() {
@@ -18,6 +19,7 @@ export default function WelcomePage() {
         <h1>What would make Bengaluru feel more like home?</h1>
         <p className="lede">Pick one thing you’d like back in your week, or a few. You can go alone, and you don’t need an account to look.</p>
         <WelcomeForm />
+        <Link className="text-link" href="/start">Show me how familr works</Link>
       </div>
     </div>
   );
