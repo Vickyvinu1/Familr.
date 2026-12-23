@@ -131,7 +131,7 @@ export function Talk({ threadKey, ai }: { threadKey: string; ai: AiMode }) {
           actions.run({ type: "say", key: threadKey, body }, { onDone: () => { setBody(""); dropDraft(threadKey); } });
         }}
       >
-        <WordsField label="Your message" value={body} max={1000} rows={3} hint={state.practice ? HINTS[model.mode] : undefined} onValue={setBody} />
+        <WordsField label="Your message" value={body} max={1000} rows={3} hint={state.practice ? `${HINTS[model.mode]}${model.needsSignIn ? " To have AI answer, leave practice and sign in first." : ""}` : undefined} onValue={setBody} />
         <div className="actions">
           <button className="button" type="submit" aria-disabled={Boolean(answering)}>Send</button>
           {meta.live ? <button className="button button-quiet" type="button" onClick={actions.refresh}>Check for new messages</button> : null}
