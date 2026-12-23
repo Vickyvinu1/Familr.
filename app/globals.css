@@ -536,3 +536,34 @@ progress { width: 100%; max-width: 20rem; height: 0.75rem; accent-color: var(--p
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Being shown around, and practising with AI members */
+.ai-tag { display: inline-block; padding: 0.0625rem 0.5rem; border-radius: 1rem; background: #e6e0f0; color: #453456; font: 600 0.8125rem/1.45 var(--font-body); white-space: nowrap; }
+.guide-bar { max-width: 76.5rem; margin: 0 auto; padding: 0 var(--gutter); }
+.guide-inner { border: 1px solid #a9bf9b; border-radius: var(--radius-card); background: var(--selected); }
+.guide-inner summary { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.625rem 1rem; cursor: pointer; list-style: none; }
+.guide-inner summary::-webkit-details-marker { display: none; }
+.guide-inner summary::after { content: "+"; margin-left: auto; font-size: 1.25rem; line-height: 1; }
+.guide-inner[open] summary::after { content: "−"; }
+.guide-inner svg { flex: none; }
+.guide-count { margin-right: 0.375rem; font-size: 0.875rem; }
+.guide-body { display: grid; gap: 0.75rem; padding: 0 1rem 1rem; }
+.guide-body p { max-width: 44rem; }
+.guide-end { display: grid; gap: 0.75rem; padding: 1rem; }
+.guide-inner .button-quiet:hover, .guide-inner .button-outline:hover { background: #cbdcc7; }
+.guide-path, .guide-part ul { width: 100%; }
+.guide-part { display: grid; gap: 0.25rem; width: 100%; }
+.guide-part h3 { font-size: 1rem; }
+.guide-part li { display: flex; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--divider); }
+.guide-part li > svg { flex: none; color: var(--primary); }
+.guide-part li > div { display: grid; gap: 0.5rem; justify-items: start; }
+.guide-part li[data-now="true"] > div > p:first-child { font-weight: 600; }
+.personas { display: grid; gap: 0.75rem; }
+.persona { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 2.75rem; padding: 1rem; border: 1px solid var(--control-border); border-radius: var(--radius-card); background: var(--surface); color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
+.persona:hover { background: var(--subtle); border-color: var(--primary); }
+.persona[aria-pressed="true"] { background: var(--selected); border-color: var(--primary); }
+.persona svg { flex: none; color: var(--primary); }
+.persona > span { display: grid; gap: 0.125rem; }
+.ask-form, .guide-answer { width: 100%; }
+.byline-ai { padding-right: 0; }
+.answering { min-height: 1.45em; }

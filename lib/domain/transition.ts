@@ -6,6 +6,7 @@ import { amountOf } from "./fit";
 import { isPlaceCommand, placeTransition } from "./places";
 import { isTasteCommand, tasteTransition } from "./tastes";
 import { advanceSocial, settle, socialTransition } from "./social";
+import { arrive, isPracticeCommand, practiceTransition } from "./practice";
 import { isTipCommand, tipTransition } from "./tips";
 import { addDays, nextWeekday } from "./time";
 import type { Command, Plan, PlanDraft, Result, Seen, Stage, StageStatus, State } from "./types";
@@ -14,15 +15,22 @@ const fail = (message: string, field?: string): Result => ({ ok: false, error: {
 const done = (state: State): Result => ({ ok: true, state });
 
 /** Kept on the visitor’s own device, so nobody has to join first */
-export const LOCAL_COMMANDS: ReadonlySet<Command["type"]> = new Set(["set-preferences", "set-search", "dismiss"] as const);
-export const GUEST_COMMANDS: ReadonlySet<Command["type"]> = new Set([...LOCAL_COMMANDS, "register", "demo-advance", "demo-release-place"] as const);
+export const LOCAL_COMMANDS: ReadonlySet<Command["type"]> = new Set(["set-preferences", "set-search", "dismiss", "guide", "guide-skip"] as const);
+export const GUEST_COMMANDS: ReadonlySet<Command["type"]> = new Set([...LOCAL_COMMANDS, "register", "practise", "demo-advance", "demo-release-place"] as const);
 
 /** The one place where state changes. A failed command leaves the state untouched. */
 export function transition(state: State, command: Command): Result {
+  const result = step(state, command);
+  // In practice, AI members may have something to say after anything the newcomer does
+  return result.ok && result.state.practice ? { ok: true, state: arrive(result.state) } : result;
+}
+
+function step(state: State, command: Command): Result {
   if (!state.member && !GUEST_COMMANDS.has(command.type)) {
     return fail("Add your first name to continue.");
   }
   if (isPlaceCommand(command)) return placeTransition(state, command);
+  if (isPracticeCommand(command)) return practiceTransition(state, command);
   if (isTipCommand(command)) return tipTransition(state, command);
   if (isTasteCommand(command)) return tasteTransition(state, command);
   switch (command.type) {
@@ -101,7 +109,10 @@ export function transition(state: State, command: Command): Result {
       const present = new Set(peopleAt(state, plan).map((person) => person.id));
       if (command.personIds.length === 0) return fail("Choose someone, or skip.");
       if (command.personIds.some((id) => !present.has(id))) return fail("Choose from people who took part.");
-      return done(withReconnection(state, plan.id, mutualChoices(command.personIds), false));
+      // An AI member whose invitation was accepted would like to meet again too
+      const invited = (state.invitations ?? []).filter(({ status }) => status === "accepted").map(({ personId }) => personId);
+      const mutual = command.personIds.filter((id) => invited.includes(id) || mutualChoices([id]).length > 0);
+      return done(withReconnection(state, plan.id, mutual, false));
     }
     case "log-visit": {
       if (!findOuting(state, command.outingId)) return fail("We couldn’t find that.");

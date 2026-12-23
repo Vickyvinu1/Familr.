@@ -1,4 +1,5 @@
 import { DEMO_CONTENT, initialState } from "@/lib/demo/catalogue";
+import { PERSONAS } from "@/lib/demo/personas";
 import { initialSocial } from "@/lib/demo/social";
 import { transition } from "@/lib/domain/transition";
 import { repairPreferences } from "@/lib/preferences";
@@ -35,8 +36,9 @@ export function parseState(raw: string | null): State | null {
     const complete = Object.entries(template).every(([name, sample]) => {
       const saved = value[name];
       // Added after the first release, so older saved states don’t have it
-      if (saved === undefined && ["time", "offerEnds", "social", "dismissed", "myPlaces", "tips", "tastes"].includes(name)) return true;
+      if (saved === undefined && ["time", "offerEnds", "social", "dismissed", "guide", "practice", "invitations", "myPlaces", "tips", "tastes"].includes(name)) return true;
       if (name === "search") return true;
+      if (name === "practice") return saved === null || (typeof saved === "string" && Object.hasOwn(PERSONAS, saved));
       if (name === "member") return saved === null || (isObject(saved) && typeof saved.name === "string");
       if (Array.isArray(sample)) return Array.isArray(saved);
       if (isObject(sample)) return isObject(saved);
@@ -55,7 +57,7 @@ export function parseState(raw: string | null): State | null {
 }
 
 /** Storage can be blocked or full. The demo then carries on in memory. */
-export function createStore(getStorage: () => Storage): DemoStore {
+export function createStore(getStorage: () => Storage, key = KEY): DemoStore {
   let state = initialState();
   const listeners = new Set<() => void>();
   const attempt = <T,>(action: (storage: Storage) => T): T | null => {
@@ -80,13 +82,13 @@ export function createStore(getStorage: () => Storage): DemoStore {
       const result = transition(state, command);
       if (result.ok && result.state !== state) {
         set(result.state);
-        attempt((storage) => storage.setItem(KEY, JSON.stringify(toSave(state))));
+        attempt((storage) => storage.setItem(key, JSON.stringify(toSave(state))));
       }
       return result;
     },
-    load: () => set(parseState(attempt((storage) => storage.getItem(KEY))) ?? initialState()),
+    load: () => set(parseState(attempt((storage) => storage.getItem(key))) ?? initialState()),
     reset() {
-      attempt((storage) => storage.removeItem(KEY));
+      attempt((storage) => storage.removeItem(key));
       set(initialState());
     },
   };

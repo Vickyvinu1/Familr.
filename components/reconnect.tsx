@@ -5,6 +5,7 @@ import { useState } from "react";
 import { repeatHref } from "@/lib/domain/repeat";
 import { peopleAt } from "@/lib/domain/selectors";
 import type { Person, Plan } from "@/lib/domain/types";
+import { AiTag } from "./ai-tag";
 import { useFamilr } from "./familr-provider";
 import { Block, Report } from "./safety";
 
@@ -65,7 +66,7 @@ export function Reconnect({ plan }: { plan: Plan }) {
                 checked={chosen.includes(person.id)}
                 onChange={(event) => setChosen((current) => (event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id)))}
               />
-              <span>{person.name} <span className="muted">{person.note}</span></span>
+              <span>{person.name} <span className="muted">{person.note}</span>{state.practice ? <> <AiTag /></> : null}</span>
             </label>
           ))}
         </fieldset>

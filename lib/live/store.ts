@@ -67,17 +67,23 @@ const planRow = (draft: PlanDraft) => ({
   })),
 });
 
-type Own = Pick<State, "preferences" | "search" | "dismissed">;
-const NOTHING: Own = { preferences: NO_PREFERENCES, search: null, dismissed: [] };
+type Own = Pick<State, "preferences" | "search" | "dismissed" | "guide">;
+const NOTHING: Own = { preferences: NO_PREFERENCES, search: null, dismissed: [], guide: null };
+const readGuide = (value: unknown): Own["guide"] => {
+  if (typeof value !== "object" || value === null) return null;
+  const { on, skipped } = value as Record<string, unknown>;
+  return { on: on === true, skipped: Array.isArray(skipped) ? skipped.filter((step) => typeof step === "string") : [] };
+};
 /** What this browser remembers for its visitor. The first version kept only the filters, written like a link. */
 export function parseOwn(saved: string | null): Own {
   if (!saved) return NOTHING;
   if (!saved.startsWith("{")) return { ...NOTHING, preferences: readPreferences(new URLSearchParams(saved)) ?? NO_PREFERENCES };
-  const { preferences, search, dismissed } = JSON.parse(saved) as Record<string, unknown>;
+  const { preferences, search, dismissed, guide } = JSON.parse(saved) as Record<string, unknown>;
   return {
     preferences: repairPreferences(preferences),
     search: search ? repairPreferences(search) : null,
     dismissed: Array.isArray(dismissed) ? dismissed.filter((key) => typeof key === "string") : [],
+    guide: readGuide(guide),
   };
 }
 
@@ -137,6 +143,11 @@ export async function send(client: SupabaseClient, state: State, command: Comman
     case "set-preferences":
     case "set-search":
     case "dismiss":
+    case "guide":
+    case "guide-skip":
+    case "practise":
+    case "answer-member":
+    case "member-says":
     case "demo-advance":
     case "demo-release-place":
       return refuse("That only works in the demo.");
@@ -159,7 +170,7 @@ export function createLiveStore(): LiveStore {
     try {
       return parseOwn(localStorage.getItem(KEY));
     } catch {
-      return { preferences: state.preferences, search: state.search ?? null, dismissed: state.dismissed ?? [] };
+      return { preferences: state.preferences, search: state.search ?? null, dismissed: state.dismissed ?? [], guide: state.guide ?? null };
     }
   }
   /** Nothing of the last person stays on the screen or in the browser */
@@ -209,9 +220,9 @@ export function createLiveStore(): LiveStore {
       if (!LOCAL_COMMANDS.has(command.type)) return dispatchLive(command);
       const result = transition(state, command);
       if (!result.ok) return result;
-      const { preferences, search, dismissed } = result.state;
+      const { preferences, search, dismissed, guide } = result.state;
       try {
-        localStorage.setItem(KEY, JSON.stringify({ preferences, search, dismissed }));
+        localStorage.setItem(KEY, JSON.stringify({ preferences, search, dismissed, guide }));
       } catch {
         // Kept in memory for this visit instead
       }

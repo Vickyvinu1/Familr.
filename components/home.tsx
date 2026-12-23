@@ -1,6 +1,7 @@
 "use client";
 
 import { ChatCircleDotsIcon } from "@phosphor-icons/react/dist/ssr/ChatCircleDots";
+import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimple";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/ssr/HandHeart";
 import { HandWavingIcon } from "@phosphor-icons/react/dist/ssr/HandWaving";
 import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
@@ -14,6 +15,7 @@ import { demandTotals } from "@/lib/domain/demand";
 import { search } from "@/lib/domain/fit";
 import { forMood, MOODS, nextActions, type Action, type ActionKind, type Mood } from "@/lib/domain/next";
 import { PLACE_KINDS, toDo } from "@/lib/domain/places";
+import { openInvitations } from "@/lib/domain/practice";
 import { ahead, keepsakes, totalOutings } from "@/lib/domain/progress";
 import { attendedPlans, findOuting, findPlan, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
@@ -101,6 +103,14 @@ export function Home() {
         </>
       )}
 
+      {!state.guide && !state.practice && !coming.length && !past.length ? (
+        <section className="panel panel-sage">
+          <h2>New to familr?</h2>
+          <p>I can show you around in a few small steps, or you can practise first with AI members.</p>
+          <Link className="button button-outline" href="/start">Show me around</Link>
+        </section>
+      ) : null}
+
       {member ? <Dashboard onDay={() => flushSync(() => setAll(true))} /> : null}
 
       {later.length ? (
@@ -166,6 +176,7 @@ export function Home() {
         <Link href="/ask">Not sure? Talk it through</Link>
         <Link href="/nearby">See what’s around on a map</Link>
         <Link href="/">Change what you’re looking for</Link>
+        <Link href="/start">Show me how familr works</Link>
         {member && !state.myPlaces.length ? <Link href="/places">Your places</Link> : null}
       </div>
 
@@ -244,6 +255,7 @@ function waitingRows(state: State, past: Plan[]): Row[] {
   const icon = { size: 24, weight: "duotone" as const, "aria-hidden": true };
   return [
     ...(answer ? [{ key: "answer", icon: <HandWavingIcon {...icon} />, text: `How was ${lowerFirst(answer.title)}? You can say privately who you’d meet again.`, href: `/plans/${answer.id}`, link: "Answer or skip" }] : []),
+    ...openInvitations(state).map(({ id, kind, personId }) => ({ key: id, icon: <EnvelopeSimpleIcon {...icon} />, text: "", href: "/circles", link: `${state.people[personId]?.name} ${kind === "hello" ? "would like to say hello" : "is inviting you along"}` })),
     ...social.requests.filter(({ role, status }) => role === "asker" && status === "offered").map((request) => ({ key: request.id, icon: <HandHeartIcon {...icon} />, text: "", href: "/buddy", link: `${request.person?.name} has offered to help you` })),
     ...social.circles.filter(({ status }) => status === "invited").map((circle) => ({ key: circle.id, icon: <UsersThreeIcon {...icon} />, text: "", href: "/circles", link: `You’re invited to ${circle.name}` })),
     ...openThreads(state).filter(({ key }) => social.unread[key]).map(({ key, title }) => ({ key, icon: <ChatCircleDotsIcon {...icon} />, text: "", href: `/talk/${key}`, link: title, count: social.unread[key] })),

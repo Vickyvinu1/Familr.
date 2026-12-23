@@ -31,6 +31,8 @@ That is the demo. It keeps everything in your browser. To run the live version, 
 
 **Places on a map:** `/nearby` finds food, entertainment, sports, hobbies and outdoors in our own copy of OpenStreetMap, and `/places` keeps what someone saved, wants to do and has been to. It needs no key. `npm run places` makes a new copy in `public/osm/places.json`, which stays under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). OpenFreeMap serves the map’s background, and the browser tests replace it. Members can recommend a place to a circle, and the circle sees it first when they look for that kind of place.
 
+**Learning the app:** `/start` shows the eight steps of the guide, answers questions about how familr works, and lets anyone practise as a student, a person starting a new job or a parent. In practice, labelled AI members send invitations and answer back. It stays in the browser, in both versions.
+
 **Measuring** is off. Three things have to agree: `NEXT_PUBLIC_MEASURE=on` when building, the `measurement` row in `private.switches`, and the member’s own yes in their account settings. Events hold no names, text or areas, and are deleted after 180 days. `supabase/reports/measures.sql` gives the five totals. In the demo they stay in the page, at `window.familrEvents`.
 
 **AI** comes from two places, both off until they have a key (see [.env.example](.env.example)). `ANTHROPIC_API_KEY` switches on explanations for the demo plans. `OpenAI`, an OpenAI API key, lets signed-in members of the live version talk through what they feel like, 20 messages a day at most. It asks up to three small questions, then suggests things on familr or words to look for on the map. Without it, “Not sure? Talk it through” matches words.

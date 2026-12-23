@@ -10,6 +10,8 @@ import { createTracker, INTERACTIONS, outcomesOf, type Event, type Track } from 
 import { dropIntent, keepIntent, readIntent, takeIntent } from "@/lib/intent";
 import { LIVE } from "@/lib/live/client";
 import { createLiveStore, emptyState } from "@/lib/live/store";
+import type { PersonaId } from "@/lib/domain/practice-types";
+import { isPractising, PRACTICE_KEY, setPractising } from "@/lib/practice";
 import { createStore } from "@/lib/store/store";
 import { RegisterDialog } from "./register-dialog";
 
@@ -35,6 +37,9 @@ type FamilrContext = {
     signIn: () => void;
     signOut: () => void;
     deleteAccount: () => void;
+    /** Starts again as a made-up newcomer among AI members. Live, it keeps apart from real plans. */
+    practise: (persona: PersonaId) => void;
+    leavePractice: () => void;
     /** Notes a step for familr’s own totals. Live, only with someone’s agreement. */
     track: Track;
   };
@@ -54,8 +59,10 @@ export function useFamilr(): FamilrContext {
   return value;
 }
 
-const demo = LIVE ? null : createStore(() => window.localStorage);
-const live = LIVE ? createLiveStore() : null;
+/** Practice in the live version runs on the demo’s store, so nothing in it can reach the database. */
+const practising = isPractising();
+const live = LIVE && !practising ? createLiveStore() : null;
+const demo = live ? null : createStore(() => window.localStorage, practising ? PRACTICE_KEY : undefined);
 const store = (live ?? demo)!;
 const serverState = LIVE ? emptyState() : initialState();
 const NOTICE_MS = 6000;
@@ -64,7 +71,7 @@ const storage = () => window.localStorage;
 /** The tab the person is looking at gets to finish first */
 const HIDDEN_WAIT_MS = 4000;
 /** Read before the sign-in code tidies the address */
-const arrivedByLink = typeof window !== "undefined" && LIVE && /[#?&](access_token|code|token_hash)=/.test(window.location.href);
+const arrivedByLink = typeof window !== "undefined" && live !== null && /[#?&](access_token|code|token_hash)=/.test(window.location.href);
 
 /** The demo keeps its events on the page, where tests can read them. Live, what came of a step is counted from the records instead. */
 function send(event: Event) {
@@ -101,6 +108,11 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
   const load = useCallback(async () => {
     try {
       await store.load();
+      // Nothing left to practise with, such as after clearing the browser
+      if (practising && !store.getState().practice) {
+        setPractising(false);
+        return window.location.reload();
+      }
       setReady(true);
       setUnreachable(false);
     } catch {
@@ -238,10 +250,23 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
         if (problem) notify(problem, "error");
         else notify("Your account and everything in it is deleted.");
       },
+      practise(persona) {
+        const command: Command = { type: "practise", persona };
+        if (demo) return run(command, { onDone: () => router.push("/home") });
+        createStore(() => window.localStorage, PRACTICE_KEY).dispatch(command);
+        if (setPractising(true)) window.location.assign("/home");
+        else notify("Your browser is blocking storage, and practice needs it.", "error");
+      },
+      leavePractice() {
+        demo?.reset();
+        if (!practising) return router.push("/start");
+        setPractising(false);
+        window.location.assign("/start");
+      },
     }),
-    [run, notify, load],
+    [run, notify, load, router],
   );
-  const value = useMemo(() => ({ state, actions, meta: { ready, live: LIVE } }), [state, actions, ready]);
+  const value = useMemo(() => ({ state, actions, meta: { ready, live: ready ? live !== null : LIVE } }), [state, actions, ready]);
 
   return (
     <Context value={value}>

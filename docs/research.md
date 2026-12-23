@@ -47,4 +47,6 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 
 **The assistant moved to OpenAI, with asking and inviting, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: “Talk it through” on `gpt-6-luna`, and messages that ask or invite a circle or connection. Human edits: none yet. Decision by Vinayak: “instead of gemini key use Open AI key”. The product’s prompt is unchanged.
 
+**The onboarding assistant and AI members, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Prompt: “the second AI assistant that i need is the onboarding assistant. […] Other users can also be AI users that send new requests to the new comer and invite them for activities.” Result: a guide, answers about how familr works, and practice as one of three newcomers. The prompts the product sends are `SYSTEM` in `lib/ai/guide.ts` and `lib/ai/member.ts`. Human edits: none yet. Verification: unit and demo browser tests, a live build against a stand-in database, screenshots reviewed by Claude.
+
 For each new entry include tool, purpose, prompt, result, human edits and verification.
