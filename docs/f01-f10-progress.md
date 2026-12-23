@@ -68,8 +68,8 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 Set up on 23 December 2026, on free plans, separate from the live version.
 
 - **Site:** Vercel project `familr-staging`, deployed from `a8bbbcf`, at `familr-staging-tru-light.vercel.app`. Vercel sign-in is set to cover every address. It doesn’t update by itself.
-- **Database:** Supabase project `familr-staging`, still empty. Loading the migrations and made-up people waits for Vinayak’s approval in Supabase.
-- **Only Vinayak can set, in that Supabase project:** the site and redirect addresses, the email sender, and the two email templates from `supabase/templates/sign-in.html`. Until then sign-in emails there reach the organisation’s own members only.
+- **Database:** Supabase project `familr-staging`, still empty. One script, `fill-staging.sql` in the project files, loads the migrations and made-up people, all or nothing. It refuses a database that already has tables. Tested on a local copy: it matches the migrations applied one by one, a failure keeps nothing, and a second run or the live version’s shape is refused unchanged.
+- **Email:** Vinayak set the site and redirect addresses, the sender and both templates on 23 December 2026. No email has been sent from there yet.
 
 ## Release steps, when authorised
 
