@@ -48,10 +48,10 @@ export function Companion({ ai }: { ai: AiMode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // The answer opens below the form, often out of sight, so go to it
   useEffect(() => {
-    if (!answer) return;
+    if (!answer || busy) return;
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
-  }, [answer]);
+  }, [answer, busy]);
   if (!meta.ready) return <Loading />;
   const list = candidates(state);
   const mode = meta.live && state.member ? ai : "off";
