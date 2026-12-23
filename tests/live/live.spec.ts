@@ -138,3 +138,10 @@ test("a lost connection says so and recovers", async ({ page }) => {
   await expect(page.getByRole("link", { name: "One lap of the lake" })).toBeVisible();
   await expect(page.getByText("Prototype with fictional people")).toHaveCount(0);
 });
+
+test("an old email link says so and offers a new one", async ({ page }) => {
+  await page.goto("/home#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid");
+  await expect(page.getByText("That link has expired or was already used.")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Email me" })).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+});

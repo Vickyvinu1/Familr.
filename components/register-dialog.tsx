@@ -14,7 +14,10 @@ type Props = {
   onClose: () => void;
 };
 
-/** Email, then a code, then a first name. The demo starts at the name. */
+/** Set when the sign-in emails carry a code. Supabase’s own emails only have a link. */
+const HAS_CODE = Boolean(process.env.NEXT_PUBLIC_SIGN_IN_CODE);
+
+/** Email, then the link or code in it, then a first name. The demo starts at the name. */
 export function RegisterDialog({ account, signedIn, continues, onRegister, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [email, setEmail] = useState("");
@@ -28,7 +31,8 @@ export function RegisterDialog({ account, signedIn, continues, onRegister, onClo
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby="register-title" onClose={onClose}>
       {step === "email" ? <EmailStep account={account!} onSent={setEmail} onCancel={close} continues={continues} /> : null}
-      {step === "code" ? <CodeStep account={account!} email={email} onChangeEmail={() => setEmail("")} /> : null}
+      {step === "code" && !HAS_CODE ? <LinkStep email={email} onChangeEmail={() => setEmail("")} onCancel={close} /> : null}
+      {step === "code" && HAS_CODE ? <CodeStep account={account!} email={email} onChangeEmail={() => setEmail("")} /> : null}
       {step === "name" ? <NameStep live={Boolean(account)} continues={continues} onRegister={onRegister} onCancel={close} /> : null}
     </dialog>
   );
@@ -87,6 +91,23 @@ function EmailStep({ account, continues, onSent, onCancel }: EmailProps) {
   );
 }
 
+/** This page signs in by itself once the link has been opened in the same browser. */
+function LinkStep({ email, onChangeEmail, onCancel }: { email: string; onChangeEmail: () => void; onCancel: () => void }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  return (
+    <div className="stack">
+      <h2 id="register-title" ref={title} tabIndex={-1}>Open the link we’ve emailed you</h2>
+      <p>It’s on its way to {email}. Open it in this browser and you’re signed in. There’s nothing to type here.</p>
+      <p className="muted">Nothing after a minute? Check your spam folder. The link works once, for an hour.</p>
+      <div className="actions">
+        <button className="button button-outline" type="button" onClick={onChangeEmail}>Send again or change email</button>
+        <button className="button button-quiet" type="button" onClick={onCancel}>Close</button>
+      </div>
+    </div>
+  );
+}
+
 function CodeStep({ account, email, onChangeEmail }: { account: LiveStore["account"]; email: string; onChangeEmail: () => void }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
@@ -99,7 +120,7 @@ function CodeStep({ account, email, onChangeEmail }: { account: LiveStore["accou
   return (
     <form onSubmit={submit} noValidate className="stack">
       <h2 id="register-title" ref={title} tabIndex={-1}>Check your email</h2>
-      <p>We’ve written to {email}. Open the link in that email in this browser, or type its code here if it has one.</p>
+      <p>We’ve written to {email}. Open the link in that email in this browser, or type its code here.</p>
       <div className="field">
         <label htmlFor="register-code">Code</label>
         <input {...field("code")} autoComplete="one-time-code" inputMode="numeric" maxLength={12} />

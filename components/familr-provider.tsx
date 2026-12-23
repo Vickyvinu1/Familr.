@@ -101,6 +101,14 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
     timer.current = setTimeout(() => setNotice(null), NOTICE_MS);
   }, []);
 
+  // An old or used email link comes back with a reason in the address, which nobody would notice
+  useEffect(() => {
+    if (!live || !/[#&]error(_code)?=/.test(window.location.hash)) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    notify("That link has expired or was already used. Ask for a new one.", "error");
+    setPending({ command: null, options: {} });
+  }, [notify]);
+
   const execute = useCallback(
     async (command: Command, { success, onDone }: RunOptions) => {
       const saves = live !== null && command.type !== "set-preferences";
