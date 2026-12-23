@@ -13,13 +13,14 @@ import { flushSync } from "react-dom";
 import { demandTotals } from "@/lib/domain/demand";
 import { search } from "@/lib/domain/fit";
 import { forMood, MOODS, nextActions, type Action, type ActionKind, type Mood } from "@/lib/domain/next";
-import { nameless, toDo } from "@/lib/domain/places";
+import { PLACE_KINDS, toDo } from "@/lib/domain/places";
 import { ahead, keepsakes, totalOutings } from "@/lib/domain/progress";
 import { attendedPlans, findOuting, findPlan, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
 import { formatDate, formatRange, formatShortDate } from "@/lib/domain/time";
 import { INTERESTS, type Plan, type State } from "@/lib/domain/types";
 import { quietSince, suggestWeek } from "@/lib/domain/week";
+import { useKeptPlaces } from "@/lib/maps/places";
 import { exploreHref } from "@/lib/preferences";
 import { sceneFor } from "@/lib/scenes";
 import { Account } from "./account";
@@ -35,10 +36,11 @@ import { Scene } from "./scene";
 const FIRST_SHOWN = 6;
 const PAST_SHOWN = 6;
 
-export function Home({ mapOpen }: { mapOpen: boolean }) {
+export function Home() {
   const { state, actions, meta } = useFamilr();
   const router = useRouter();
   const [all, setAll] = useState(false);
+  const names = useKeptPlaces(state.myPlaces.length > 0);
   if (!meta.ready) return <Loading />;
 
   const { social, member } = state;
@@ -162,8 +164,9 @@ export function Home({ mapOpen }: { mapOpen: boolean }) {
       <div className="links">
         <Link href={exploreHref(state.preferences)}>See everything on Explore</Link>
         <Link href="/ask">Not sure? Talk it through</Link>
-        {mapOpen ? <Link href="/nearby">See what’s around on a map</Link> : null}
+        <Link href="/nearby">See what’s around on a map</Link>
         <Link href="/">Change what you’re looking for</Link>
+        {member && !state.myPlaces.length ? <Link href="/places">Your places</Link> : null}
       </div>
 
       {saved.length ? (
@@ -176,7 +179,7 @@ export function Home({ mapOpen }: { mapOpen: boolean }) {
       {state.myPlaces.length ? (
         <section>
           <h2>Your places</h2>
-          {goTo.length ? <ul className="simple-list">{goTo.map((place) => <li key={place.id}><p>{nameless(place)}{place.on ? `, ${formatShortDate(place.on)}` : ""}</p></li>)}</ul> : <p>You’ve kept {state.myPlaces.length === 1 ? "one place" : `${state.myPlaces.length} places`} from the map.</p>}
+          {goTo.length ? <ul className="simple-list">{goTo.map((place) => <li key={place.id}><p>{names?.get(place.id)?.name ?? PLACE_KINDS[place.kind].unnamed}{place.on ? `, ${formatShortDate(place.on)}` : ""}</p></li>)}</ul> : <p>You’ve kept {state.myPlaces.length === 1 ? "one place" : `${state.myPlaces.length} places`} from the map.</p>}
           <Link className="text-link" href="/places">See all your places</Link>
         </section>
       ) : null}

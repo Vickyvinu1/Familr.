@@ -2,24 +2,26 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { beenPlaces, nameless, savedPlaces, toDo, type MyPlace } from "@/lib/domain/places";
+import type { Place } from "@/lib/domain/nearby";
+import { PLACE_KINDS, beenPlaces, savedPlaces, toDo, type MyPlace } from "@/lib/domain/places";
 import { findOuting, findPlan, isPast } from "@/lib/domain/selectors";
 import { formatShortDate } from "@/lib/domain/time";
 import type { Outing, Plan } from "@/lib/domain/types";
-import type { MapsConfig } from "@/lib/maps/config";
+import { useKeptPlaces } from "@/lib/maps/places";
 import { sceneFor } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
-import { GooglePlace } from "./google-place";
 import { Loading } from "./loading";
 import { PlaceActions } from "./place-actions";
+import { PlaceLinks } from "./place-links";
 import { Scene } from "./scene";
 
-/** Each place asks Google for its details, so a long list opens a few at a time. */
 const FIRST_SHOWN = 6;
+type Names = ReadonlyMap<string, Place> | null | undefined;
 type Own = { key: string; item: Plan | Outing; fact: string };
 
-export function MyPlaces({ maps }: { maps: MapsConfig | null }) {
+export function MyPlaces() {
   const { state, actions, meta } = useFamilr();
+  const names = useKeptPlaces(state.myPlaces.length > 0);
   if (!meta.ready) return <Loading />;
   const own = (id: string) => findOuting(state, id);
   const planned: Own[] = state.social.intentions.flatMap(({ outingId, date }) => { const item = own(outingId); return item ? [{ key: `${outingId}-${date}`, item, fact: formatShortDate(date) }] : []; });
@@ -31,7 +33,7 @@ export function MyPlaces({ maps }: { maps: MapsConfig | null }) {
       <header className="hello">
         <h1>Your places</h1>
         <p className="lede">What you’ve saved, what you want to do, and where you’ve been. Only you can see this.</p>
-        {maps ? <Link className="button near-link" href="/nearby">Find places on a map</Link> : null}
+        <Link className="button near-link" href="/nearby">Find places on a map</Link>
       </header>
       {nothing ? (
         <section className="empty">
@@ -43,14 +45,14 @@ export function MyPlaces({ maps }: { maps: MapsConfig | null }) {
           </div>
         </section>
       ) : null}
-      <Part title="To do" places={toDo(state)} own={planned} maps={maps} />
-      <Part title="Saved" places={savedPlaces(state)} own={saved} maps={maps} />
-      <Part title="Been" places={beenPlaces(state)} own={been} maps={maps} />
+      <Part title="To do" places={toDo(state)} own={planned} names={names} />
+      <Part title="Saved" places={savedPlaces(state)} own={saved} names={names} />
+      <Part title="Been" places={beenPlaces(state)} own={been} names={names} />
     </div>
   );
 }
 
-function Part({ title, places, own, maps }: { title: string; places: MyPlace[]; own: Own[]; maps: MapsConfig | null }): ReactNode {
+function Part({ title, places, own, names }: { title: string; places: MyPlace[]; own: Own[]; names: Names }): ReactNode {
   const [all, setAll] = useState(false);
   if (!places.length && !own.length) return null;
   return (
@@ -58,13 +60,19 @@ function Part({ title, places, own, maps }: { title: string; places: MyPlace[]; 
       <h2>{title}</h2>
       {places.length ? (
         <ul className="my-places">
-          {(all ? places : places.slice(0, FIRST_SHOWN)).map((place) => (
-            <li key={place.id} className="panel">
-              <h3>{nameless(place)}</h3>
-              <GooglePlace id={place.id} maps={maps} />
-              <PlaceActions id={place.id} kind={place.kind} name={nameless(place)} />
-            </li>
-          ))}
+          {(all ? places : places.slice(0, FIRST_SHOWN)).map((place) => {
+            const known = names?.get(place.id);
+            const name = known?.name ?? PLACE_KINDS[place.kind].unnamed;
+            return (
+              <li key={place.id} className="panel">
+                <h3>{name}</h3>
+                {place.note ? <p>{place.note}</p> : null}
+                {known?.gone ? <p className="muted">OpenStreetMap no longer lists it, so it may have closed.</p> : names === null ? <p className="muted">We couldn’t load its name. Try again when you’re connected.</p> : null}
+                <PlaceActions id={place.id} kind={place.kind} name={name} />
+                {known ? <PlaceLinks place={known} /> : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {places.length > FIRST_SHOWN && !all ? <button type="button" className="button button-outline" onClick={() => setAll(true)}>Show all {places.length}</button> : null}

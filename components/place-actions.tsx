@@ -19,7 +19,7 @@ export function placeStatus(place: MyPlace, today: string): string {
   return been ? `Saved. ${been}.` : "Saved.";
 }
 
-/** Everything a member can do with a place from Google. `name` tells buttons in a list apart. */
+/** Everything a member can do with a place on the map. `name` tells buttons in a list apart. */
 export function PlaceActions({ id, kind, name = "this place" }: { id: string; kind: PlaceKind; name?: string }) {
   const { state, actions } = useFamilr();
   const place = findPlace(state, id);

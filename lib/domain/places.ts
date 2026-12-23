@@ -1,17 +1,17 @@
 import { addDays } from "./time";
 import { LOCALITIES, type Locality, type Result, type State } from "./types";
 
-/** What someone might go out for. Google’s own names for each are only used to search. */
+/** What someone might go out for */
 export const PLACE_KINDS = {
-  eat: { label: "Food and drink", unnamed: "Somewhere to eat", types: ["restaurant", "cafe", "bakery", "ice_cream_shop"] },
-  fun: { label: "Entertainment", unnamed: "Somewhere fun", types: ["movie_theater", "performing_arts_theater", "comedy_club", "bowling_alley", "video_arcade", "museum", "art_gallery"] },
-  sport: { label: "Sports", unnamed: "Somewhere to play", types: ["sports_complex", "sports_club", "swimming_pool", "athletic_field", "gym", "yoga_studio"] },
-  hobby: { label: "Hobbies", unnamed: "Somewhere for a hobby", types: ["art_studio", "book_store", "library", "dance_hall", "community_center"] },
-  outdoors: { label: "Outdoors", unnamed: "Somewhere outdoors", types: ["park", "garden", "botanical_garden", "hiking_area"] },
-  other: { label: "Something else", unnamed: "Somewhere you found", types: [] },
-} as const satisfies Record<string, { label: string; unnamed: string; types: readonly string[] }>;
+  eat: { label: "Food and drink", unnamed: "Somewhere to eat" },
+  fun: { label: "Entertainment", unnamed: "Somewhere fun" },
+  sport: { label: "Sports", unnamed: "Somewhere to play" },
+  hobby: { label: "Hobbies", unnamed: "Somewhere for a hobby" },
+  outdoors: { label: "Outdoors", unnamed: "Somewhere outdoors" },
+  other: { label: "Something else", unnamed: "Somewhere you found" },
+} as const satisfies Record<string, { label: string; unnamed: string }>;
 export type PlaceKind = keyof typeof PLACE_KINDS;
-export const SEARCHABLE = (Object.keys(PLACE_KINDS) as PlaceKind[]).filter((kind) => PLACE_KINDS[kind].types.length > 0);
+export const SEARCHABLE = ["eat", "fun", "sport", "hobby", "outdoors"] as const satisfies PlaceKind[];
 
 export type Point = { lat: number; lng: number };
 /** Roughly the middle of each area, to open the map on */
@@ -24,10 +24,7 @@ export const AREA_CENTRES: Record<Locality, Point> = {
 };
 export const FIRST_AREA = Object.keys(LOCALITIES)[0] as Locality;
 
-/**
- * A place from Google Maps that a member keeps. Google lets us keep its ID and nothing else about it,
- * so there is no name here. The note is the member’s own.
- */
+/** A place on the map that a member keeps. Its name and position come from our copy of OpenStreetMap, by ID. */
 export type MyPlace = {
   id: string;
   kind: PlaceKind;
@@ -45,7 +42,7 @@ export type PlaceCommand =
 
 export const isPlaceCommand = (command: { type: string }): command is PlaceCommand => ["keep-place", "drop-place", "note-place", "went-place"].includes(command.type);
 export const findPlace = (state: State, id: string) => state.myPlaces.find((place) => place.id === id);
-export const nameless = (place: Pick<MyPlace, "kind" | "note">) => place.note || PLACE_KINDS[place.kind].unnamed;
+
 
 const MOST = 200;
 const PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
@@ -82,6 +79,3 @@ export const toDo = (state: State) =>
   state.myPlaces.filter(({ stage }) => stage === "todo").reverse().sort((a, b) => (a.on ?? "9").localeCompare(b.on ?? "9"));
 export const savedPlaces = (state: State) => state.myPlaces.filter(({ stage }) => stage === "saved").reverse();
 export const beenPlaces = (state: State) => state.myPlaces.filter(({ stage }) => stage === "been").sort((a, b) => b.visits.at(-1)!.localeCompare(a.visits.at(-1)!));
-
-/** Opens the place on Google Maps. Works without a key. */
-export const googleHref = (id: string) => `https://www.google.com/maps/search/?api=1&query=place&query_place_id=${encodeURIComponent(id)}`;

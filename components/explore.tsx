@@ -23,7 +23,7 @@ import { OutingPreview, PlanPreview } from "./previews";
 const SETTLED_MS = 1200;
 const count = ({ plans, outings, alone = [] }: { plans: unknown[]; outings: unknown[]; alone?: unknown[] }) => plans.length + outings.length + alone.length;
 
-export function Explore({ mapOpen }: { mapOpen: boolean }) {
+export function Explore() {
   const router = useRouter();
   const { state, actions, meta } = useFamilr();
   const params = useSearchParams();
@@ -55,7 +55,7 @@ export function Explore({ mapOpen }: { mapOpen: boolean }) {
     return () => clearTimeout(timer);
   }, [actions, category, found, meta.ready, searchKey]);
 
-  if (!meta.ready) return <Loading />;
+  if (meta.live && !meta.ready) return <Loading />;
 
   const show = (next: Preferences, wide: boolean) => {
     const href = exploreHref(next);
@@ -94,7 +94,7 @@ export function Explore({ mapOpen }: { mapOpen: boolean }) {
           <FoodFields value={preferences.food} onChange={(food) => change({ food })} />
         </details>
       ) : null}
-      {mapOpen ? <Link className="button button-outline near-link" href={preferences.locality ? `/nearby?area=${preferences.locality}` : "/nearby"}><MapPinIcon size={20} aria-hidden="true" />See what’s around on a map</Link> : null}
+      <Link className="button button-outline near-link" href={preferences.locality ? `/nearby?area=${preferences.locality}` : "/nearby"}><MapPinIcon size={20} aria-hidden="true" />See what’s around on a map</Link>
       <p className="muted" role="status">{found === 1 ? "1 suggestion" : `${found} suggestions`}{found ? `: ${countText(view, results)}.` : places ? ` in ${places}` : ""}</p>
 
       {found === 0 ? <Nothing state={view} preferences={preferences} alone={alone.length > 0} onChange={change} /> : null}

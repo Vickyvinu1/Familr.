@@ -29,7 +29,7 @@ That is the demo. It keeps everything in your browser. To run the live version, 
 
 **Finding something that fits:** Explore shows only what matches the chosen activity, area, company, budget and free time. Other areas open when asked. Places carry opening days, so a closed day is never suggested. Food can be narrowed by cuisine and diet: those choices stay in the browser and out of web addresses, and unknown places are listed apart.
 
-**Places on a map:** `/nearby` searches Google for food, entertainment, sports, hobbies and outdoors, and `/places` keeps what someone saved, wants to do and has been to. It opens only when `GOOGLE_MAPS_KEY` is set and `GOOGLE_MAPS_OPEN` is `on` (see [.env.example](.env.example)). familr stores Google’s ID for a place and the member’s own note, never its name or details. The browser tests replace Google’s script, so they need no key.
+**Places on a map:** `/nearby` finds food, entertainment, sports, hobbies and outdoors in our own copy of OpenStreetMap, and `/places` keeps what someone saved, wants to do and has been to. It needs no key. `npm run places` makes a new copy in `public/osm/places.json`, which stays under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). OpenFreeMap serves the map’s background, and the browser tests replace it.
 
 **Measuring** is off. Three things have to agree: `NEXT_PUBLIC_MEASURE=on` when building, the `measurement` row in `private.switches`, and the member’s own yes in their account settings. Events hold no names, text or areas, and are deleted after 180 days. `supabase/reports/measures.sql` gives the five totals. In the demo they stay in the page, at `window.familrEvents`.
 

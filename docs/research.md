@@ -39,4 +39,6 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 
 **Places on a map, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: a plan, then nearby search, saved, to-do and been lists, and terms and privacy pages. Human edits: none yet. Decision by Vinayak: free Gemini for testing, paid before launch. Verification: database rules, unit and demo browser tests with a stand-in for Google, screenshots reviewed by Claude. No product AI prompt changed.
 
+**Google Maps replaced with OpenStreetMap, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: our own list of Bengaluru places, search on the device, and an OpenFreeMap background. Human edits: none yet. Decision by Vinayak: OpenStreetMap, to go live without a card. Verification: unit tests over the real list, demo browser tests with a stand-in for the map, screenshots reviewed by Claude. No product AI prompt changed.
+
 For each new entry include tool, purpose, prompt, result, human edits and verification.

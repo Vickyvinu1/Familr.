@@ -1,144 +1,128 @@
 "use client";
 
+import "maplibre-gl/dist/maplibre-gl.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { AREA_CENTRES, FIRST_AREA, PLACE_KINDS, SEARCHABLE, type PlaceKind, type Point } from "@/lib/domain/places";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { lookingFor } from "@/lib/domain/fit";
+import { formatKm, isCovered, lookAround, typeLabel, type Found, type Place, type Wish } from "@/lib/domain/nearby";
+import { PLACE_TYPES, type PlaceType } from "@/lib/domain/place-types";
+import { AREA_CENTRES, FIRST_AREA, PLACE_KINDS, SEARCHABLE, type Point } from "@/lib/domain/places";
 import { LOCALITIES, type Locality } from "@/lib/domain/types";
-import type { MapsConfig } from "@/lib/maps/config";
-import { createMap, loadGoogle, type MapHandle } from "@/lib/maps/google";
+import { createMap, type MapHandle } from "@/lib/maps/map";
+import { loadPlaces } from "@/lib/maps/places";
 import { useFamilr } from "./familr-provider";
 import { SelectField, TextField } from "./fields";
-import { GooglePlace } from "./google-place";
 import { Loading } from "./loading";
 import { PlaceActions } from "./place-actions";
+import { PlaceLinks, PlacesCredit } from "./place-links";
 
-const RADIUS = 2500;
-type Asked = { kind: PlaceKind; words: string };
-type Status = "idle" | "loading" | "ready" | "failed";
+const PAGE = 15;
 
-export function Nearby({ maps }: { maps: MapsConfig | null }) {
+export function Nearby() {
   const { state, meta } = useFamilr();
-  if (!meta.ready) return <Loading />;
-  if (!maps) {
-    return (
-      <div className="page narrow">
-        <h1>The map isn’t open yet</h1>
-        <p className="lede">Explore still has plans to join and places to go on your own.</p>
-        <Link className="button" href="/explore">Go to Explore</Link>
-      </div>
-    );
-  }
-  return <Map maps={maps} first={lookingFor(state).locality} />;
+  return meta.ready ? <Around first={lookingFor(state).locality} /> : <Loading />;
 }
 
-function Map({ maps, first }: { maps: MapsConfig; first: Locality | null }) {
+function Around({ first }: { first: Locality | null }) {
   const { state } = useFamilr();
-  const linked = useSearchParams().get("area");
+  const params = useSearchParams();
+  const linked = params.get("area");
+  const suggested = params.get("q")?.trim().slice(0, 80) ?? "";
   const [area, setArea] = useState<Locality>(linked && Object.hasOwn(LOCALITIES, linked) ? (linked as Locality) : first ?? FIRST_AREA);
   // Only ever here, in this page’s memory. Leaving the page forgets it.
   const [me, setMe] = useState<Point | null>(null);
-  const [locating, setLocating] = useState<"" | "asking" | "refused">("");
-  const [asked, setAsked] = useState<Asked | null>(null);
-  const [words, setWords] = useState("");
-  const [status, setStatus] = useState<Status>("idle");
-  const [count, setCount] = useState(0);
+  const [locating, setLocating] = useState<"" | "asking" | "refused" | "away">("");
+  const [wish, setWish] = useState<Wish | null>(suggested ? { words: suggested } : null);
+  const [words, setWords] = useState(suggested);
+  const [type, setType] = useState<PlaceType | "">("");
+  const [shown, setShown] = useState(PAGE);
   const [chosen, setChosen] = useState<string | null>(null);
-  const boxes = { map: useRef<HTMLDivElement>(null), list: useRef<HTMLDivElement>(null) };
-  const handle = useRef<MapHandle>(undefined);
-  const chosenTitle = useRef<HTMLHeadingElement>(null);
-  const { map: mapBox, list: listBox } = boxes;
+  const [places, setPlaces] = useState<Place[] | "failed" | null>(null);
 
-  // The map is drawn once someone has asked for something, and searches again when they change it
-  useEffect(() => {
-    if (!asked) return;
-    let stopped = false;
-    const fail = () => { if (!stopped) setStatus("failed"); };
-    setStatus("loading");
-    setChosen(null);
-    loadGoogle(maps.key, () => setStatus("failed")).then((google) => {
-      if (stopped || !mapBox.current || !listBox.current) return;
-      handle.current ??= createMap(google, { map: mapBox.current, list: listBox.current }, maps.mapId, {
-        choose: setChosen,
-        results: (found) => { setCount(found); setStatus("ready"); },
-        error: () => setStatus("failed"),
-      });
-      const place = { centre: me ?? AREA_CENTRES[area], radius: RADIUS };
-      handle.current.search(asked.words ? { ...place, words: asked.words } : { ...place, types: PLACE_KINDS[asked.kind].types });
-    }).catch(fail);
-    return () => { stopped = true; };
-  }, [area, asked, listBox, mapBox, maps, me]);
-  useEffect(() => () => { handle.current?.stop(); handle.current = undefined; }, []);
-  useEffect(() => { if (chosen) chosenTitle.current?.focus(); }, [chosen]);
+  const load = () => { setPlaces(null); loadPlaces().then(setPlaces, () => setPlaces("failed")); };
+  useEffect(() => { if (wish && places === null) load(); }, [places, wish]);
+
+  const centre = me ?? AREA_CENTRES[area];
+  const around = useMemo(() => (wish && Array.isArray(places) ? lookAround(places, centre, wish) : null), [centre, places, wish]);
+  const types = around ? (Object.keys(PLACE_TYPES) as PlaceType[]).filter((each) => around.found.some((place) => place.type === each)) : [];
+  const matching = useMemo(() => around?.found.filter((place) => !type || place.type === type) ?? [], [around, type]);
+  const list = useMemo(() => matching.slice(0, shown), [matching, shown]);
+
+  const fresh = () => { setType(""); setShown(PAGE); setChosen(null); };
+  const ask = (next: Wish) => { fresh(); setWish(next); };
 
   function locate() {
     if (!("geolocation" in navigator)) return setLocating("refused");
     setLocating("asking");
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setLocating(""); setMe({ lat: coords.latitude, lng: coords.longitude }); },
+      ({ coords }) => {
+        const here = { lat: coords.latitude, lng: coords.longitude };
+        if (!isCovered(here)) return setLocating("away");
+        setLocating("");
+        fresh();
+        setMe(here);
+      },
       () => setLocating("refused"),
       { timeout: 10_000, maximumAge: 60_000 },
     );
   }
 
   const where = me ? "near you" : `around ${LOCALITIES[area]}`;
-  const what = asked?.words ? `“${asked.words}”` : asked ? PLACE_KINDS[asked.kind].label : "";
+  const what = wish ? ("kind" in wish ? PLACE_KINDS[wish.kind].label : `“${wish.words}”`) : "";
+  const total = `${matching.length} ${matching.length === 1 ? "place" : "places"}`;
   return (
     <div className="page">
       <header className="hello">
         <h1>What’s around you?</h1>
-        <p className="lede">Start with what you feel like. Google shows what’s there, and you decide what’s worth keeping.</p>
+        <p className="lede">Start with what you feel like. Keep the ones that sound like you.</p>
       </header>
       <section className="near-ask" aria-label="Search nearby">
         <div className="actions" role="group" aria-label="What do you feel like?">
           {SEARCHABLE.map((kind) => (
-            <button key={kind} type="button" className="button button-outline mood" aria-pressed={asked !== null && !asked.words && asked.kind === kind} onClick={() => { setWords(""); setAsked({ kind, words: "" }); }}>{PLACE_KINDS[kind].label}</button>
+            <button key={kind} type="button" className="button button-outline mood" aria-pressed={wish !== null && "kind" in wish && wish.kind === kind} onClick={() => { setWords(""); ask({ kind }); }}>{PLACE_KINDS[kind].label}</button>
           ))}
         </div>
-        <form className="near-words" onSubmit={(event) => { event.preventDefault(); if (words.trim()) setAsked({ kind: "other", words: words.trim() }); }}>
-          <TextField label="Or in your own words" path="near-words" value={words} maxLength={80} placeholder="Pottery class" enterKeyHint="search" onValue={setWords} />
+        <form className="near-words" onSubmit={(event) => { event.preventDefault(); if (words.trim()) ask({ words: words.trim() }); }}>
+          <TextField label="Or in your own words" path="near-words" value={words} maxLength={80} placeholder="Bookshop" enterKeyHint="search" onValue={setWords} />
           <button className="button" type="submit">Search</button>
         </form>
         <div className="near-where">
-          <SelectField label="Area" value={area} options={LOCALITIES} onChange={(value) => { if (value) { setMe(null); setArea(value); } }} />
+          <SelectField label="Area" value={area} options={LOCALITIES} onChange={(value) => { if (value) { fresh(); setMe(null); setArea(value); } }} />
           {me
-            ? <button type="button" className="button button-quiet" onClick={() => setMe(null)}>Stop using my location</button>
+            ? <button type="button" className="button button-quiet" onClick={() => { fresh(); setMe(null); }}>Stop using my location</button>
             : <button type="button" className="button button-outline" aria-disabled={locating === "asking"} aria-describedby="near-privacy" onClick={locate}>{locating === "asking" ? "Finding you…" : "Use my location instead"}</button>}
         </div>
         {locating === "refused" ? <p role="alert">We couldn’t get your location. Choose an area instead.</p> : null}
-        <p className="hint" id="near-privacy">
-          Searching sends the area and what you’re looking for to Google, not your name. If you use your location, Google gets that too. familr never stores it or shows it to anyone. <Link href="/privacy">How we use your data</Link>
-        </p>
+        {locating === "away" ? <p role="alert">You’re outside the part of Bengaluru this map covers. Choose an area instead.</p> : null}
+        <p className="hint" id="near-privacy">What you look for stays on your device. The map’s background comes from OpenFreeMap, which sees the part of the city on your screen. That’s the part around you if you use your location. <Link href="/privacy">How we use your data</Link></p>
       </section>
 
-      {asked ? (
+      {wish ? (
         <>
           <p className="muted" role="status">
-            {status === "loading" ? `Looking for ${what} ${where}…` : status === "ready" ? (count ? `${what}: ${count} ${count === 1 ? "place" : "places"} ${where}.` : `Nothing for ${what} ${where}. Try other words or another area.`) : ""}
+            {places === null ? `Looking for ${what} ${where}…` : around ? (matching.length ? `${what}: ${total} ${around.wide ? `within 7 km ${me ? "of you" : `of ${LOCALITIES[area]}`}, as there are few close by` : where}.` : `OpenStreetMap lists nothing for ${what} ${where}. Try other words or another area.`) : ""}
           </p>
-          {status === "failed" ? (
+          {places === "failed" ? (
             <section className="panel" role="alert">
-              <h2>Google’s map isn’t answering</h2>
-              <p>It may have reached today’s limit. Your saved places are safe, and Explore still works.</p>
-              <div className="actions">
-                <button type="button" className="button button-outline" onClick={() => setAsked({ ...asked })}>Try again</button>
-                <Link className="button button-quiet" href="/explore">Go to Explore</Link>
-              </div>
+              <h2>We couldn’t open the list of places</h2>
+              <p>Check your connection. Your saved places are safe.</p>
+              <div className="actions"><button type="button" className="button button-outline" onClick={load}>Try again</button><Link className="button button-quiet" href="/explore">Go to Explore</Link></div>
             </section>
           ) : null}
-          <div className="near" hidden={status === "failed"}>
-            <div className="near-map" ref={mapBox} role="region" aria-label={`Map ${where}`} />
-            <div className="near-list" ref={listBox} role="region" aria-label="Results from Google" />
-          </div>
-          {chosen && status !== "failed" ? (
-            <section className="panel near-chosen" aria-labelledby="near-chosen">
-              <h2 id="near-chosen" ref={chosenTitle} tabIndex={-1}>The place you chose</h2>
-              <GooglePlace key={chosen} id={chosen} maps={maps} />
-              <PlaceActions key={`${chosen}-actions`} id={chosen} kind={asked.kind} />
-              <button type="button" className="button button-quiet" onClick={() => setChosen(null)}>Close</button>
-            </section>
-          ) : count && status === "ready" ? <p>Choose a place in the list or on the map to save it.</p> : null}
+          {types.length > 1 ? (
+            <div className="near-types"><SelectField label="Show" value={type} options={Object.fromEntries(types.map((each) => [each, PLACE_TYPES[each][1]])) as Record<PlaceType, string>} empty="Everything" onChange={(value) => { setType(value as PlaceType | ""); setShown(PAGE); setChosen(null); }} /></div>
+          ) : null}
+          {matching.length ? (
+            <div className="near">
+              <Picture places={list} centre={centre} me={me !== null} chosen={chosen} onChoose={setChosen} />
+              <div className="near-list">
+                <ul>{list.map((place) => <Row key={place.id} place={place} open={chosen === place.id} onToggle={() => setChosen(chosen === place.id ? null : place.id)} />)}</ul>
+                {matching.length > shown ? <button type="button" className="button button-outline" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, matching.length - shown)} more</button> : null}
+                <PlacesCredit />
+              </div>
+            </div>
+          ) : null}
         </>
       ) : null}
       <div className="links">
@@ -147,5 +131,39 @@ function Map({ maps, first }: { maps: MapsConfig; first: Locality | null }) {
         <Link href="/ask">Not sure? Talk it through</Link>
       </div>
     </div>
+  );
+}
+
+/** Where the listed places are. Without it, the list still does everything. */
+function Picture({ places, centre, me, chosen, onChoose }: { places: readonly Found[]; centre: Point; me: boolean; chosen: string | null; onChoose: (id: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const start = useRef(centre);
+  const [map, setMap] = useState<MapHandle | "failed" | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    let made: MapHandle | undefined;
+    createMap(box.current!, start.current, onChoose).then((handle) => { if (stopped) return handle.stop(); made = handle; setMap(handle); }, () => { if (!stopped) setMap("failed"); });
+    return () => { stopped = true; made?.stop(); };
+  }, [onChoose]);
+  const drawn = map !== null && map !== "failed" ? map : null;
+  useEffect(() => { drawn?.show(places, centre, me); }, [centre, drawn, me, places]);
+  useEffect(() => { drawn?.choose(chosen); }, [chosen, drawn, places]);
+  return map === "failed" ? <p className="near-map near-map-missing">This browser can’t draw the map. The list has every place.</p> : <div className="near-map" ref={box} />;
+}
+
+function Row({ place, open, onToggle }: { place: Found; open: boolean; onToggle: () => void }) {
+  const row = useRef<HTMLLIElement>(null);
+  // Choosing on the map opens a row that may be out of sight
+  useEffect(() => { if (open) row.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+  return (
+    <li ref={row}>
+      <h3><button type="button" className="near-row" aria-expanded={open} onClick={onToggle}><span>{place.name}</span><span className="muted">{typeLabel(place)}, {formatKm(place.km)}</span></button></h3>
+      {open ? (
+        <div className="near-open">
+          <PlaceActions id={place.id} kind={place.kind} name={place.name} />
+          <PlaceLinks place={place} />
+        </div>
+      ) : null}
+    </li>
   );
 }

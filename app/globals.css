@@ -415,13 +415,25 @@ progress { width: 100%; max-width: 20rem; height: 0.75rem; accent-color: var(--p
 .near-words .field { flex: 1 1 14rem; max-width: 26rem; }
 .near-where .field { flex: 0 1 14rem; }
 .near { display: grid; gap: 1.25rem; width: 100%; }
-.near[hidden] { display: none; }
 .near-map { height: 20rem; border-radius: var(--radius-card); overflow: hidden; background: var(--subtle); }
-.near-map > * { display: block; width: 100%; height: 100%; }
+.near-map-missing { display: grid; place-items: center; height: auto; padding: 1.25rem; }
+.near-map .maplibregl-canvas:focus-visible { outline: 3px solid var(--foreground); outline-offset: -3px; }
 .near-list { min-width: 0; }
-.near-list > *, .google-place > div > * { width: 100%; max-width: 100%; color-scheme: light; }
-.google-place { width: 100%; min-width: 0; }
-.near-chosen h2:focus { outline: none; }
+.near-list { display: grid; gap: 1rem; align-content: start; }
+.near-list ul { margin: 0; padding: 0; list-style: none; }
+.near-list li { border-bottom: 1px solid var(--divider); }
+.near-list h3 { margin: 0; }
+.near-row { display: grid; gap: 0.125rem; width: 100%; min-height: 3rem; padding: 0.75rem 0.25rem; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.near-row > span:first-child { font-weight: 600; }
+.near-row .muted { font-weight: 400; font-size: 0.9375rem; }
+.near-row:hover > span:first-child { text-decoration: underline; }
+.near-open { display: grid; gap: 0.75rem; padding: 0.25rem 0.25rem 1.25rem; }
+.near-types { width: 14rem; max-width: 100%; }
+.map-pin { width: 1.25rem; height: 1.5rem; cursor: pointer; }
+.map-pin::before { content: ""; display: block; width: 1.25rem; height: 1.25rem; border: 2px solid var(--surface); border-radius: 50% 50% 50% 0; background: var(--terracotta); rotate: -45deg; }
+.map-pin-chosen { z-index: 1; }
+.map-pin-chosen::before { background: var(--foreground); scale: 1.5; transform-origin: bottom; }
+.map-me { width: 1rem; height: 1rem; border: 3px solid var(--surface); border-radius: 50%; background: var(--foreground); box-shadow: 0 0 0 2px var(--foreground); }
 .place-actions { display: grid; gap: 0.5rem; width: 100%; }
 .my-places { display: grid; gap: 1.25rem; align-items: start; }
 .my-places > li { min-width: 0; }

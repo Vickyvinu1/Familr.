@@ -1,67 +1,33 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectSound, register } from "./helpers";
 
-/** Stands in for Google’s script, with made-up places. It copies only the parts lib/maps/google.ts relies on. */
-const GOOGLE = `
-  const names = ["Demo Dosa Corner", "Demo Filter Coffee"];
-  window.asked = [];
-  class Search extends HTMLElement {
-    connectedCallback() {
-      const request = this.querySelector("gmp-place-nearby-search-request, gmp-place-text-search-request");
-      window.asked.push({ types: request.includedTypes, words: request.textQuery, near: request.locationRestriction ?? request.locationBias });
-      this.places = request.textQuery === "nothing" ? [] : names.map((name, n) => ({ id: "ChIJdemoplace" + n, location: { lat: 12.9, lng: 77.6 } }));
-      this.places.forEach((place, n) => {
-        const button = document.createElement("button");
-        button.textContent = names[n];
-        button.onclick = () => this.dispatchEvent(Object.assign(new Event("gmp-select"), { place }));
-        this.append(button);
-      });
-      setTimeout(() => this.dispatchEvent(new Event("gmp-load")));
-    }
-  }
-  class Card extends HTMLElement {
-    connectedCallback() {
-      const id = this.querySelector("gmp-place-details-place-request").getAttribute("place");
-      const line = document.createElement("p");
-      line.textContent = names[Number(id.at(-1))] + ", Google Maps";
-      this.append(line);
-      setTimeout(() => this.dispatchEvent(new Event("gmp-load")));
-    }
-  }
-  class MapBox extends HTMLElement { innerMap = { fitBounds() {}, setOptions() {} }; }
-  customElements.define("gmp-place-search", Search);
-  customElements.define("gmp-place-details-compact", Card);
-  customElements.define("gmp-map", MapBox);
-  class LatLngBounds { extend() {} }
-  class AdvancedMarkerElement extends EventTarget {}
-  window.google = { maps: { importLibrary: async () => ({ LatLngBounds, AdvancedMarkerElement }) } };
-  window.familrMap();
-`;
-
-/** Every request to Google, so a test can say that there were none. */
-async function google(page: Page, works = true) {
+/** An empty map in place of OpenFreeMap’s, and every request to it, so a test can say that there were none. */
+async function background(page: Page, works = true) {
   const requests: string[] = [];
-  await page.route(/googleapis\.com|gstatic\.com|google\.com/, (route) => {
+  await page.route(/openfreemap\.org/, (route) => {
     requests.push(route.request().url());
-    return works ? route.fulfill({ contentType: "text/javascript", body: GOOGLE }) : route.abort();
+    return works ? route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "ground", type: "background", paint: { "background-color": "#f0ece3" } }] } }) : route.abort();
   });
   return requests;
 }
-const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked: { types?: string[]; words?: string; near: { center: { lat: number } } }[] }).asked);
 
 test("someone finds a place on the map, keeps it, plans it and goes", async ({ page }) => {
-  const requests = await google(page);
+  const requests = await background(page);
   await page.goto("/explore");
   await page.getByRole("link", { name: "See what’s around on a map" }).click();
   await expect(page.getByRole("heading", { name: "What’s around you?" })).toBeVisible();
   await expectSound(page);
-  expect(requests, "Google hears nothing until someone searches").toEqual([]);
+  expect(requests, "nothing leaves until someone looks for something").toEqual([]);
 
-  await page.getByRole("button", { name: "Food and drink" }).click();
-  await expect(page.getByText("Food and drink: 2 places")).toBeVisible();
-  await page.getByRole("button", { name: "Demo Dosa Corner" }).click();
-  await expect(page.getByRole("heading", { name: "The place you chose" })).toBeFocused();
-  await expect(page.getByText("Demo Dosa Corner, Google Maps")).toBeVisible();
+  await page.getByLabel("Area").selectOption("jayanagar");
+  await page.getByRole("button", { name: "Hobbies" }).click();
+  await expect(page.getByText(/^Hobbies: \d+ places around Jayanagar/)).toBeVisible();
+  await page.getByLabel("Show").selectOption("Bookshop");
+  const row = page.locator(".near-row").first();
+  const name = (await row.locator("span").first().textContent())!;
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" }).last()).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   await expectSound(page);
 
   await page.getByRole("button", { name: "Want to go" }).click();
@@ -71,59 +37,100 @@ test("someone finds a place on the map, keeps it, plans it and goes", async ({ p
   await page.getByRole("button", { name: "Set the day" }).click();
   await expect(page.getByText(/^On your to-do list for/)).toBeVisible();
   await page.getByText("Add a note").click();
-  await page.getByLabel("Your note").fill("Try the ghee roast");
+  await page.getByLabel("Your note").fill("Ask for the poetry shelf");
   await page.getByRole("button", { name: "Keep note" }).click();
-
-  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
-  expect(stored).toContain("ChIJdemoplace0");
-  expect(stored, "nothing of Google’s is kept but the ID").not.toContain("Demo Dosa Corner");
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toMatch(/osm-[nwr]\d+/);
 
   await page.getByRole("link", { name: "Your places (1)" }).click();
-  await expect(page.getByRole("heading", { name: "Try the ghee roast" })).toBeVisible();
-  await expect(page.getByText("Demo Dosa Corner, Google Maps")).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.getByText("Ask for the poetry shelf", { exact: true }).first()).toBeVisible();
   await expectSound(page);
   await page.getByRole("button", { name: /^I went today/ }).click();
   await expect(page.getByRole("heading", { name: "Been" })).toBeVisible();
   await page.goto("/home");
   await page.getByRole("link", { name: "See all your places" }).click();
   await page.getByRole("button", { name: /^Remove/ }).click();
-  await expect(page.getByRole("heading", { name: "Try the ghee roast" })).toBeHidden();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeHidden();
+});
+
+test("choosing on the map opens the place in the list", async ({ page }) => {
+  await background(page);
+  await page.goto("/nearby?area=hsr");
+  await page.getByRole("button", { name: "Entertainment" }).click();
+  await expect(page.locator(".map-pin").first()).toBeAttached();
+  const outside = () => page.locator(".near-map").evaluate((map) => {
+    const box = map.getBoundingClientRect();
+    return [...map.querySelectorAll(".map-pin")].filter((pin) => { const at = pin.getBoundingClientRect(); return at.left < box.left || at.right > box.right || at.top < box.top || at.bottom > box.bottom; }).length;
+  });
+  await expect.poll(outside, "every listed place is in view").toBe(0);
+  await page.locator(".map-pin").first().dispatchEvent("click");
+  await expect(page.locator(".near-row").first()).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".map-pin-chosen")).toHaveCount(1);
 });
 
 test("words, area and location each change the search, and location is forgotten", async ({ page, context }) => {
-  await google(page);
+  await background(page);
   await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({ latitude: 12.5, longitude: 77.5 });
+  await context.setGeolocation({ latitude: 12.9352, longitude: 77.6245 });
   await page.goto("/nearby?area=whitefield");
-  await page.getByLabel("Or in your own words").fill("Pottery class");
+  await page.getByLabel("Or in your own words").fill("Bookshop");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("“Pottery class”: 2 places around Whitefield.")).toBeVisible();
+  await expect(page.getByText(/^“Bookshop”: .*Whitefield/)).toBeVisible();
   await page.getByRole("button", { name: "Use my location instead" }).click();
-  await expect(page.getByText("“Pottery class”: 2 places near you.")).toBeVisible();
-  expect((await asked(page)).map(({ words, near }) => [words, near.center.lat])).toEqual([["Pottery class", 12.9698], ["Pottery class", 12.5]]);
-  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("12.5");
+  await expect(page.getByText(/^“Bookshop”: .*(near|of) you/)).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("12.93");
   await page.getByRole("button", { name: "Stop using my location" }).click();
-  await expect(page.getByText("“Pottery class”: 2 places around Whitefield.")).toBeVisible();
-  await page.getByLabel("Or in your own words").fill("nothing");
+  await expect(page.getByText(/^“Bookshop”: .*Whitefield/)).toBeVisible();
+  await page.getByLabel("Or in your own words").fill("submarine");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText(/^Nothing for “nothing”/)).toBeVisible();
+  await expect(page.getByText(/^OpenStreetMap lists nothing for “submarine”/)).toBeVisible();
 });
 
-test("a map that doesn’t answer says so and leaves a way on", async ({ page }) => {
-  await google(page, false);
+test("someone outside the covered part of the city is told so", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 25.2, longitude: 55.3 });
+  await page.goto("/nearby");
+  await page.getByRole("button", { name: "Use my location instead" }).click();
+  await expect(page.getByText("You’re outside the part of Bengaluru this map covers. Choose an area instead.")).toBeVisible();
+});
+
+test("the list works when the map’s background doesn’t answer", async ({ page }) => {
+  await background(page, false);
   await page.goto("/nearby");
   await page.getByRole("button", { name: "Outdoors" }).click();
-  await expect(page.getByRole("heading", { name: "Google’s map isn’t answering" })).toBeVisible();
+  await expect(page.locator(".near-row").first()).toBeVisible();
   await expectSound(page);
-  await page.getByRole("link", { name: "Go to Explore" }).click();
-  await expect(page).toHaveURL(/\/explore/);
+});
+
+test("a list that doesn’t load says so, and can be tried again", async ({ page }) => {
+  await background(page);
+  await page.route("**/osm/places.json", (route) => route.abort());
+  await page.goto("/nearby");
+  await page.getByRole("button", { name: "Outdoors" }).click();
+  await expect(page.getByRole("heading", { name: "We couldn’t open the list of places" })).toBeVisible();
+  await expectSound(page);
+  await page.unroute("**/osm/places.json");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".near-row").first()).toBeVisible();
+});
+
+test("your places also gathers what’s kept on familr, without the map", async ({ page }) => {
+  await page.goto("/plans/lake-lap");
+  await page.getByRole("button", { name: /^Save/ }).first().click();
+  await register(page);
+  await page.goto("/home");
+  await page.getByRole("link", { name: "Your places", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Saved", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
+  await expectSound(page);
 });
 
 test("anyone can read the terms and how data is used", async ({ page }) => {
   await page.goto("/privacy");
-  await expect(page.getByRole("link", { name: "Google Privacy Policy" })).toHaveAttribute("href", "https://policies.google.com/privacy");
+  await expect(page.getByRole("link", { name: "OpenFreeMap" })).toBeVisible();
   await expectSound(page);
   await page.getByRole("link", { name: "terms of use" }).click();
   await expect(page.getByRole("heading", { name: "Terms of use" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "download our copy" })).toHaveAttribute("href", "/osm/places.json");
   await expectSound(page);
 });

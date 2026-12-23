@@ -1,14 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { initialState } from "@/lib/demo/catalogue";
-import { AREA_CENTRES, PLACE_KINDS, SEARCHABLE, beenPlaces, googleHref, savedPlaces, toDo, type PlaceCommand } from "@/lib/domain/places";
+import { isCovered, lookAround, osmHref, toPlace, type Row } from "@/lib/domain/nearby";
+import { PLACE_TYPES } from "@/lib/domain/place-types";
+import { AREA_CENTRES, SEARCHABLE, beenPlaces, savedPlaces, toDo, type PlaceCommand } from "@/lib/domain/places";
 import { addDays } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
 import { LOCALITIES, type State } from "@/lib/domain/types";
-import { mapsConfig } from "@/lib/maps/config";
 
 const start = initialState();
 const member: State = { ...start, member: { name: "Asha" } };
-const [A, B, C] = ["ChIJdemoplaceA", "ChIJdemoplaceB", "ChIJdemoplaceC"] as const;
+const [A, B, C] = ["osm-n10001", "osm-n10002", "osm-n10003"] as const;
 const keep = (id: string, stage: "saved" | "todo" = "saved", on: string | null = null): PlaceCommand => ({ type: "keep-place", id, kind: "eat", stage, on });
 const run = (state: State, ...commands: PlaceCommand[]) => commands.reduce((now, command) => {
   const result = transition(now, command);
@@ -16,7 +18,7 @@ const run = (state: State, ...commands: PlaceCommand[]) => commands.reduce((now,
   return result.state;
 }, state);
 
-describe("places from Google", () => {
+describe("places from the map", () => {
   it("asks a guest to join before keeping anything", () => {
     expect(transition({ ...start, member: null }, keep(A)).ok).toBe(false);
   });
@@ -44,25 +46,56 @@ describe("places from Google", () => {
     expect(run(state, { type: "drop-place", id: A }).myPlaces).toEqual([]);
   });
   it("stops at 200 but still lets known places change", () => {
-    const full = { ...member, myPlaces: Array.from({ length: 200 }, (_, n) => ({ id: `ChIJdemoplace${n}`, kind: "eat" as const, stage: "saved" as const, on: null, note: "", visits: [] })) };
+    const full = { ...member, myPlaces: Array.from({ length: 200 }, (_, n) => ({ id: `osm-n2000${n}`, kind: "eat" as const, stage: "saved" as const, on: null, note: "", visits: [] })) };
     expect(transition(full, keep(A)).ok).toBe(false);
-    expect(transition(full, keep("ChIJdemoplace7", "todo")).ok).toBe(true);
+    expect(transition(full, keep("osm-n20007", "todo")).ok).toBe(true);
   });
-  it("has something to search for in every kind, and a centre for every area", () => {
-    expect(SEARCHABLE).not.toContain("other");
-    SEARCHABLE.forEach((kind) => expect(PLACE_KINDS[kind].types.length).toBeGreaterThan(0));
+  it("has a centre inside the covered part of the city for every area", () => {
     expect(Object.keys(AREA_CENTRES).sort()).toEqual(Object.keys(LOCALITIES).sort());
-    expect(googleHref("a&b")).toContain("query_place_id=a%26b");
+    Object.values(AREA_CENTRES).forEach((centre) => expect(isCovered(centre)).toBe(true));
   });
 });
 
-describe("the map’s key", () => {
-  it("keeps the map closed without a key, and with a key nobody has switched on", () => {
-    expect(mapsConfig({})).toBeNull();
-    expect(mapsConfig({ GOOGLE_MAPS_KEY: "  ", GOOGLE_MAPS_OPEN: "on" })).toBeNull();
-    expect(mapsConfig({ GOOGLE_MAPS_KEY: "test-only" })).toBeNull();
+const hsr = AREA_CENTRES.hsr;
+const row = (n: number, name: string, type: Row[2], north: number, gone?: 1): Row => [`osm-n000000${n}`, name, type, hsr.lat + north / 111.2, hsr.lng, ...(gone ? [gone] : [])] as Row;
+const few = [row(1, "Demo Books", "books", 0.5), row(2, "Demo Café", "cafe", 1), row(3, "Closed Café", "cafe", 0.2, 1), row(4, "Far Pottery", "arts_centre", 5), row(5, "Too Far Café", "cafe", 9), row(6, "Bookish Bakes", "bakery", 2)].map(toPlace);
+const names = (words: string) => lookAround(few, hsr, { words }).found.map(({ name }) => name);
+
+describe("looking around", () => {
+  it("finds a kind of place, leaving out closed and far ones", () => {
+    expect(lookAround(few, hsr, { kind: "eat" }).found.map(({ name }) => name)).toEqual(["Demo Café", "Bookish Bakes"]);
   });
-  it("uses Google’s demo map style until we have our own", () => {
-    expect(mapsConfig({ GOOGLE_MAPS_KEY: "test-only", GOOGLE_MAPS_OPEN: "on" })).toEqual({ key: "test-only", mapId: "DEMO_MAP_ID" });
+  it("looks further only when there’s little close by", () => {
+    expect(lookAround(few, hsr, { words: "pottery" })).toMatchObject({ wide: true, found: [{ name: "Far Pottery" }] });
+    expect(lookAround(few, hsr, { words: "books" }).wide).toBe(false);
+  });
+  it("matches names, kinds and everyday words, without accents or filler", () => {
+    expect(names("a good cafe near HSR Layout")).toEqual(["Demo Café"]);
+    expect(names("somewhere to read")).toEqual(["Demo Books"]);
+    expect(names("bookshops")).toContain("Demo Books");
+    expect(names("the best place")).toEqual([]);
+    expect(names("submarine")).toEqual([]);
+  });
+  it("links back to the right thing on OpenStreetMap", () => {
+    expect(osmHref({ id: "osm-w12345678" })).toBe("https://www.openstreetmap.org/way/12345678");
+  });
+});
+
+describe("our copy of OpenStreetMap", () => {
+  const file = JSON.parse(readFileSync("public/osm/places.json", "utf8")) as { source: string; licence: string; places: Row[] };
+  it("carries its credit and licence, and only places the database accepts", () => {
+    expect(file.source).toContain("OpenStreetMap contributors");
+    expect(file.licence).toContain("odbl");
+    expect(new Set(file.places.map(([id]) => id)).size).toBe(file.places.length);
+    file.places.forEach(([id, name, type, lat, lng]) => {
+      expect(id).toMatch(/^osm-[nwr][0-9]{5,}$/);
+      expect(name.trim()).not.toBe("");
+      expect(PLACE_TYPES).toHaveProperty(type);
+      expect(isCovered({ lat, lng })).toBe(true);
+    });
+  });
+  it.each(Object.entries(AREA_CENTRES))("has something of every kind around %s", (_, centre) => {
+    const places = file.places.map(toPlace);
+    SEARCHABLE.forEach((kind) => expect(lookAround(places, centre, { kind }).found.length).toBeGreaterThan(2));
   });
 });
