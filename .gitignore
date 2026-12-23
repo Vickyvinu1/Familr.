@@ -16,3 +16,6 @@ next-env.d.ts
 *.tsbuildinfo
 .vercel/
 .next-live
+
+# Copied from node_modules before each build
+/public/maplibre

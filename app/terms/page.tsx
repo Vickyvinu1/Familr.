@@ -22,8 +22,8 @@ export default function Page() {
         <p>Details can be wrong or out of date, so check hours, prices and access before you go. Other members host their own plans. familr doesn’t run them or check every host. In an emergency, call 112.</p>
       </section>
       <section>
-        <h2>Google Maps</h2>
-        <p>familr includes Google Maps features and content. Your use of them is subject to the current <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noreferrer">Google Maps/Google Earth Additional Terms of Service</a> and the <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>.</p>
+        <h2>Places on the map</h2>
+        <p>The list of places comes from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License</a>. You can <a href="/osm/places.json" download>download our copy</a> under the same licence. The map’s background is from <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>. Volunteers keep the list up to date, so a place can be missing, have moved or have closed.</p>
       </section>
       <section>
         <h2>Changes</h2>

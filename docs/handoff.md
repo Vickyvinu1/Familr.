@@ -89,19 +89,20 @@ Status, evidence and release steps are in [the tracker](f01-f10-progress.md).
 - **What someone was doing survives sign-in in a new tab**, for an hour, and is used once.
 - **Measuring needs two switches and the member’s yes.** All are off. No outside tracker.
 
-## Places from Google Maps, 23 December 2026
+## Places on a map, 23 December 2026
 
 Vinayak asked for a way to explore places nearby, save them, plan them, ask connections and invite them, with an AI that helps people find what they’d love. The agreed order is map and lists, then the assistant, then people. This section covers the first.
 
-- **Google shows, the member decides.** Google’s own panels draw every name, rating and address. familr stores the place’s ID, which Google allows, and the member’s stage, day, visits and note. Google’s terms don’t allow keeping the rest or building a listing from it. So a place without a note reads “Somewhere to eat”, with Google’s panel under it.
-- **A key alone doesn’t open the map.** `GOOGLE_MAPS_OPEN=on` is needed too. The free demo key is for testing only and allows 100 requests a day, so the live map waits for a key with billing. Limit that key to 300 requests a day for each service, which stays inside the free monthly allowance outside India.
-- **Nothing reaches Google until someone searches** or opens a page with places from it. Location is a separate button with its own consent. It stays in the page’s memory and is never stored or sent to familr.
-- **Lists load six Google panels at a time**, because each one counts as a request.
-- **Places are private.** Only the member can read theirs. Asking connections comes in the third step.
-- **Terms and privacy pages** exist because Google requires both, public and linked to its own. They describe what the app does today and haven’t had a legal review. `CONTACT_EMAIL` adds an address for questions.
-- **Google’s place panels are experimental**, so everything that touches them is in `lib/maps/google.ts`. If they fail or a limit is reached, the page says so and points to Explore.
+- **OpenStreetMap, not Google.** Vinayak chose it on 23 December 2026. Google’s free key is for testing only and its live key needs a card. OpenStreetMap needs neither, and lets us show and keep names. What we give up: ratings, photos, opening hours, and part of the entertainment and hobby places.
+- **familr holds its own list.** `npm run places` reads named places in Bengaluru from OpenFreeMap’s tiles into `public/osm/places.json`. Run it every month or so, then deploy. A place that vanishes stays in the file marked as gone, so nobody’s saved place loses its name.
+- **Searching happens on the device.** Search words and positions go to nobody. Only the map’s background comes from outside, from OpenFreeMap, once someone has looked for something. It is free without a key but promises no uptime, so the list works without the map.
+- **The licence has duties.** The list is under the Open Database License. Keep the credit beside every list and on the map, and keep the file open to download. Members’ notes and lists are separate and stay private.
+- **The database keeps only a place’s ID**, with the member’s stage, day, visits and note. Names come from the list.
+- **Places are private.** Only the member can read theirs.
+- **Links to Google Maps** are ordinary links, for hours and photos. They need no key and send nothing until followed.
+- **Terms and privacy pages** describe what the app does today and haven’t had a legal review. `CONTACT_EMAIL` adds an address for questions.
 - **Release order:** the database file `20261223120000_my_places.sql` first, then the app. The new app can’t load a member’s data without it.
-- **Checked on staging:** all five categories, a search in words, choosing from the list and from the map, and Google’s place panel, with the free key. The database functions ran there as a member, inside a transaction that was undone. **Not verified:** saving while signed in on the hosted app, and `npm run test:live`, whose two server programs weren’t available.
+- **Not verified:** `npm run test:live`, whose two server programs weren’t available.
 
 ## Suggested first build and acceptance tests
 

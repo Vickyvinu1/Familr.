@@ -16,21 +16,21 @@ export default function Page() {
           <li>Your email address, to sign you in. Other members never see it.</li>
           <li>Your first name. People you join plans with see it. If you host or post, all members do.</li>
           <li>What you do here: plans, messages, posts, saved places, visits and connections.</li>
-          <li>For places from Google Maps: the place’s ID, whether it’s saved, to do or been, the days you went and your own note. Only you can see these.</li>
+          <li>For places you keep from the map: which place it is, whether it’s saved, to do or been, the days you went and your own note. Only you can see these.</li>
         </ul>
         <p>It stays until you delete it or your account. Deleting your account, at the bottom of Home, deletes everything tied to it.</p>
       </section>
       <section>
         <h2>What stays in your browser</h2>
-        <p>Your search choices and what you eat stay on your device. So does your sign-in.</p>
+        <p>Your search choices and what you eat stay on your device. So does your sign-in. When you look for places on the map, your browser searches a list it has already downloaded, so your words go to nobody.</p>
       </section>
       <section>
         <h2>Your location</h2>
-        <p>The map opens on an area you choose. If you press “Use my location instead”, your browser asks you first. Your position then goes from your browser to Google to search around you. familr never receives it, stores it or shows it to anyone. Press “Stop using my location”, or leave the page, and it’s forgotten.</p>
+        <p>The map opens on an area you choose. If you press “Use my location instead”, your browser asks you first. Your browser uses your position to sort the list, and familr never receives it, stores it or shows it to anyone. The map then loads the part of the city around you, so the map’s provider can tell roughly where you are looking. Press “Stop using my location”, or leave the page, and it’s forgotten.</p>
       </section>
       <section>
-        <h2>Google Maps</h2>
-        <p>The map and the details of places come from Google. When you search or open your places, Google gets the area or position, your search words, the places you open, and what any website receives, such as your IP address. familr doesn’t send Google your name or email. The <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a> covers what Google does with it. Nothing goes to Google Maps until you search on the map or open a page with places from it.</p>
+        <h2>The map</h2>
+        <p>The list of places comes from OpenStreetMap, and familr keeps its own copy. The map’s background comes from OpenFreeMap. When a map is on your screen, <a href="https://openfreemap.org/privacy/" target="_blank" rel="noreferrer">OpenFreeMap</a> gets the part of the city it shows and what any website receives, such as your IP address. It doesn’t get your name, your email, your search words or the places you keep. Nothing goes to it until you look for something on the map. Links to Google Maps and OpenStreetMap send nothing until you follow them.</p>
       </section>
       <section>
         <h2>Who else handles it</h2>

@@ -189,7 +189,7 @@ export type State = Content & {
   offerEnds: Record<string, string>;
   /** Dates each independent outing was done */
   visits: Record<string, string[]>;
-  /** Found on Google Maps and kept by the member */
+  /** Found on the map and kept by the member */
   myPlaces: MyPlace[];
 };
 
