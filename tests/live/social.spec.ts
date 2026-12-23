@@ -113,7 +113,7 @@ test("after a plan: thanks arrive, and an absence can be answered", async ({ bro
   await guest.getByRole("button", { name: "Send thanks" }).click();
   await expect(guest.getByText("Your thank-you is on its way.")).toBeVisible();
   await host.goto("/journey");
-  await expect(host.getByText("You brought spare shoes.")).toBeVisible();
+  await expect(host.getByText("You brought spare shoes.").first()).toBeVisible();
   await host.goto(path);
   await host.getByText("Did someone not turn up?").click();
   await host.getByRole("button", { name: "Didn’t come" }).click();
@@ -149,7 +149,7 @@ test("settings, a planned outing and a weekly plan are kept", async ({ browser }
   await page.getByRole("button", { name: "Publish plan" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^Every week/ })).toBeVisible();
   await page.goto("/home");
-  await expect(page.locator(".agenda").getByRole("link", { name: /^Every week/ })).toHaveCount(2);
+  await expect(page.locator("main").getByRole("link", { name: /^Every week/ })).toHaveCount(2);
   await expect(page.getByRole("link", { name: "A lap of Agara Lake" }).first()).toBeVisible();
   await expectSound(page);
 });

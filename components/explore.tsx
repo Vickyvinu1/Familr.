@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { SLOTS } from "@/lib/domain/demand";
 import { search } from "@/lib/domain/fit";
 import {
@@ -11,6 +11,7 @@ import {
 import { exploreHref, readPreferences } from "@/lib/preferences";
 import { useFamilr } from "./familr-provider";
 import { SelectField } from "./fields";
+import { InterestTiles } from "./interest-tiles";
 import { Loading } from "./loading";
 import { OutingPreview, PlanPreview } from "./previews";
 
@@ -40,13 +41,14 @@ export function Explore() {
   return (
     <div className="page">
       <h1>{preferences.interest ? `${INTERESTS[preferences.interest]}, your way` : "What do you feel like doing?"}</h1>
+      <InterestTiles value={preferences.interest} onChange={(interest) => change({ interest })} />
       <form className="filters" aria-label="Filters" onSubmit={(event) => event.preventDefault()}>
         <SelectField label="Activity" value={preferences.interest ?? ""} options={INTERESTS} empty="Anything" onChange={(value) => change({ interest: value || null })} />
         <SelectField label="Area" value={preferences.locality ?? ""} options={LOCALITIES} empty="Anywhere" onChange={(value) => change({ locality: value || null })} />
         <SelectField label="Company" value={preferences.company} options={COMPANY} onChange={(value) => change({ company: value || "any" })} />
         <SelectField label="Budget each time" value={preferences.budget} options={BUDGETS} onChange={(value) => change({ budget: value || "any" })} />
       </form>
-      <p className="visually-hidden" role="status">{count === 1 ? "1 suggestion" : `${count} suggestions`}</p>
+      <p className="muted" role="status">{count === 1 ? "1 suggestion" : `${count} suggestions`}</p>
 
       {count === 0 ? (
         <section className="empty">
@@ -61,18 +63,29 @@ export function Explore() {
       {plans.length ? (
         <section>
           <h2>{meta.live ? "With other people" : "With other people this week"}</h2>
-          <ul className="previews">{plans.map((plan) => <PlanPreview key={plan.id} plan={plan} />)}</ul>
+          <ShortList items={plans.map((plan) => <PlanPreview key={plan.id} plan={plan} />)} />
         </section>
       ) : null}
       {outings.length ? (
         <section>
           <h2>On your own, any day</h2>
-          <ul className="previews">{outings.map((outing) => <OutingPreview key={outing.id} outing={outing} />)}</ul>
+          <ShortList items={outings.map((outing) => <OutingPreview key={outing.id} outing={outing} />)} />
         </section>
       ) : null}
       {/* A new search starts the form from that search */}
       <SuggestTime key={`${preferences.interest}-${preferences.locality}`} preferences={preferences} />
     </div>
+  );
+}
+
+const SHOWN = 9;
+function ShortList({ items }: { items: ReactNode[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <ul className="previews">{all ? items : items.slice(0, SHOWN)}</ul>
+      {items.length > SHOWN && !all ? <button type="button" className="button button-outline" onClick={() => setAll(true)}>Show all {items.length}</button> : null}
+    </>
   );
 }
 

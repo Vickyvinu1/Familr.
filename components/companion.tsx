@@ -3,12 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import { advise, candidates, type Advice } from "@/lib/domain/companion";
+import type { SceneName } from "@/lib/scenes";
 import { getClient } from "@/lib/live/client";
 import { useFamilr } from "./familr-provider";
 import { WordsField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead, Scene } from "./scene";
 
-const IDEAS = ["A quiet morning on my own", "I’d like to play badminton with people", "Food that tastes like home, not expensive", "I need help finding my way around"];
+const IDEAS: Array<[string, SceneName]> = [
+  ["A quiet morning on my own", "lake-lotus"], ["I’d like to play badminton with people", "sports-hall"],
+  ["Food that tastes like home, not expensive", "thali"], ["I need help finding my way around", "old-street"],
+];
 
 export function Companion({ aiEnabled }: { aiEnabled: boolean }) {
   const { state, meta } = useFamilr();
@@ -42,8 +47,9 @@ export function Companion({ aiEnabled }: { aiEnabled: boolean }) {
   const found = answer ? answer.ids.flatMap((id) => list.find((each) => each.id === id) ?? []) : [];
   return (
     <div className="page narrow">
-      <h1>What do you feel like doing?</h1>
-      <p className="lede">Say it in your own words. You’ll get a few things that are really here, and you decide.</p>
+      <PageHead scene="ask" title="What do you feel like doing?">
+        <p className="lede">Say it in your own words. You’ll get a few things that are really here, and you decide.</p>
+      </PageHead>
       <form className="stack" onSubmit={(event) => { event.preventDefault(); void ask(text); }}>
         <WordsField label="What you’re after" value={text} max={500} rows={3} onValue={setText} />
         <div className="actions"><button className="button" type="submit" aria-disabled={busy}>{busy ? "Thinking it through…" : "Suggest something"}</button></div>
@@ -60,7 +66,7 @@ export function Companion({ aiEnabled }: { aiEnabled: boolean }) {
         ) : (
           <>
             <h2>Not sure how to start?</h2>
-            <ul className="stack">{IDEAS.map((idea) => <li key={idea}><button type="button" className="button button-outline" onClick={() => void ask(idea)}>{idea}</button></li>)}</ul>
+            <ul className="tiles">{IDEAS.map(([idea, scene]) => <li key={idea}><button type="button" className="tile" onClick={() => void ask(idea)}><Scene name={scene} sizes="(min-width: 768px) 16rem, 50vw" /><span>{idea}</span></button></li>)}</ul>
           </>
         )}
       </section>

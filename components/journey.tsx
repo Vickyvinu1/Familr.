@@ -2,16 +2,22 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { attendedPlans, connections, findOuting, findPlan } from "@/lib/domain/selectors";
+import { keepsakes, totalOutings, type Keepsake } from "@/lib/domain/progress";
+import { attendedPlans, connections, findPlan } from "@/lib/domain/selectors";
 import { contributions, usableCredits } from "@/lib/domain/social";
-import { CHALLENGES, MOTIVATIONS, RULES, type AwardKind, type ChallengeId, type Motivation, type Standing } from "@/lib/domain/social-types";
+import { CHALLENGES, MOTIVATIONS, type AwardKind, type ChallengeId, type Motivation, type Standing } from "@/lib/domain/social-types";
 import { addDays, formatShortDate } from "@/lib/domain/time";
-import { INTERESTS, type Interest, type State } from "@/lib/domain/types";
+import type { State } from "@/lib/domain/types";
 import { challengeProgress } from "@/lib/domain/week";
+import type { SceneName } from "@/lib/scenes";
 import { Account } from "./account";
+import { Avatars } from "./avatar";
+import { MilestonePath, TimesOut } from "./dashboard";
 import { useFamilr } from "./familr-provider";
 import { CheckField, SelectField, TextField, WordsField } from "./fields";
 import { Loading } from "./loading";
+import { PastCard } from "./plan-cards";
+import { PageHead, Scene } from "./scene";
 import { formatWhen } from "./when";
 
 const WHAT: Record<AwardKind, string> = {
@@ -38,8 +44,7 @@ export function Journey() {
   if (!state.member) {
     return (
       <div className="page narrow">
-        <h1>Your journey starts with one thing you enjoy</h1>
-        <p className="lede">Places you’ve been, people you’ve met and help you’ve given will collect here. Only you can see it.</p>
+        <PageHead scene="first-day" title="Your journey starts with one thing you enjoy"><p className="lede">Places you’ve been, people you’ve met and help you’ve given will collect here. Only you can see it.</p></PageHead>
         <div className="actions">
           <Link className="button" href="/explore">Find something to do</Link>
           {meta.live ? <button type="button" className="button button-outline" onClick={actions.signIn}>Sign in</button> : null}
@@ -49,9 +54,11 @@ export function Journey() {
   }
   const sections = { been: <Been key="been" />, far: <SoFar key="far" />, helped: <Helped key="helped" /> };
   return (
-    <div className="page narrow">
-      <h1>{headline(state)}</h1>
-      <p className="lede">Only you can see this page.</p>
+    <div className="page journey">
+      <PageHead scene="photo-walk" title={headline(state)}>
+        <p className="lede">Only you can see this page.</p>
+        <MilestonePath state={state} heading={false} />
+      </PageHead>
       <Fairness />
       {ORDER[state.social.settings.motivation].map((name) => sections[name])}
       <Challenge />
@@ -65,41 +72,35 @@ export function Journey() {
 }
 
 function headline(state: State): string {
-  const plans = attendedPlans(state).length;
-  const visits = Object.values(state.visits).reduce((total, dates) => total + dates.length, 0);
-  const total = plans + visits;
+  const total = totalOutings(state);
   if (total === 0) return "Your journey starts with one thing you enjoy";
   return total === 1 ? "You’ve made a start" : `You’ve been out ${total} times`;
 }
 
+const OPEN_MONTHS = 2;
+const monthName = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
 function Been() {
   const { state } = useFamilr();
-  const plans = attendedPlans(state);
-  const visits = Object.entries(state.visits).flatMap(([id, dates]) => { const outing = findOuting(state, id); return outing ? [{ outing, dates }] : []; });
   const people = connections(state);
-  const regular = [
-    ...visits.filter(({ dates }) => dates.length > 1).map(({ outing, dates }) => ({ key: outing.id, text: `${outing.title}, ${times(dates.length)}` })),
-    ...(Object.keys(INTERESTS) as Interest[]).flatMap((interest) => {
-      const count = plans.filter((plan) => plan.interest === interest).length;
-      return count > 1 ? [{ key: interest, text: `${INTERESTS[interest]} with other people, ${times(count)}` }] : [];
-    }),
-  ];
+  const months = new Map<string, Keepsake[]>();
+  for (const item of keepsakes(state)) months.set(item.date.slice(0, 7), [...(months.get(item.date.slice(0, 7)) ?? []), item]);
+  const cards = (items: Keepsake[]) => <ul className="keepsakes">{items.map((item) => <PastCard key={item.key} item={item} />)}</ul>;
   return (
     <>
       <section>
         <h2>Where you’ve been</h2>
-        {plans.length || visits.length ? (
-          <ul className="simple-list">
-            {plans.map((plan) => <li key={plan.id}><Link href={`/plans/${plan.id}`}>{plan.title}</Link> <span className="muted">{formatShortDate(plan.stages[0].date)}{plan.hostId === "you" ? ", hosted by you" : ""}</span></li>)}
-            {visits.map(({ outing, dates }) => <li key={outing.id}><Link href={`/plans/${outing.id}`}>{outing.title}</Link> <span className="muted">Last on {formatShortDate(dates.at(-1)!)}</span></li>)}
-          </ul>
-        ) : <p>Nothing yet. Going somewhere alone counts just as much. <Link href="/explore">Find a place to start</Link></p>}
-        {people.length ? <Link className="text-link" href="/circles">{people.length === 1 ? "1 person" : `${people.length} people`} you’d like to see again</Link> : null}
+        {months.size ? [...months].map(([month, items], index) => {
+          const name = monthName.format(new Date(`${month}-01T00:00:00Z`));
+          return index < OPEN_MONTHS ? <div key={month} className="month"><h3>{name}</h3>{cards(items)}</div> : <details key={month} className="more month"><summary>Show {name} ({items.length})</summary>{cards(items)}</details>;
+        }) : <p>Nothing yet. Going somewhere alone counts just as much. <Link href="/explore">Find a place to start</Link></p>}
       </section>
-      {regular.length ? (
-        <section className="panel panel-sage">
-          <h2>What’s becoming routine</h2>
-          <ul className="stack">{regular.map(({ key, text }) => <li key={key}>{text}</li>)}</ul>
+      {months.size ? (
+        <section className="panel">
+          <div className="two-up">
+            <TimesOut state={state} />
+            {people.length ? <div className="dash-part"><h3>{people.length === 1 ? "1 connection" : `${people.length} connections`}</h3><Avatars people={people} max={10} /><Link className="text-link" href="/circles">See who you’ve met</Link></div> : null}
+          </div>
         </section>
       ) : null}
     </>
@@ -110,19 +111,11 @@ function SoFar() {
   const { state } = useFamilr();
   const { awards } = state.social;
   const xp = awards.reduce((total, award) => total + award.xp, 0);
-  const activities = attendedPlans(state).filter((plan) => plan.hostId !== "you").length;
-  const next = RULES.milestones.find((goal) => goal > activities);
   const credits = usableCredits(state);
   return (
     <section>
       <h2>How far you’ve come</h2>
       <p><strong>{xp} experience points.</strong> They’re yours to keep, and nobody else sees them.</p>
-      {next ? (
-        <div className="stack">
-          <label htmlFor="milestone">{activities} of {next} shared {next === 1 ? "activity" : "activities"} to your next milestone</label>
-          <progress id="milestone" value={activities} max={next} />
-        </div>
-      ) : null}
       {awards.length ? (
         <details className="more">
           <summary>What they’re for</summary>
@@ -156,6 +149,8 @@ function Helped() {
   );
 }
 
+const CHALLENGE_SCENES: Record<ChallengeId, SceneName> = { regular: "lake-lotus", together: "coffee-friends", helpful: "buddy" };
+
 function Challenge() {
   const { state, actions } = useFamilr();
   const { challenge, challengeOn } = state.social.settings;
@@ -178,10 +173,13 @@ function Challenge() {
       <p>It’s just for you, for one month.</p>
       <ul className="cards">
         {(Object.keys(CHALLENGES) as ChallengeId[]).map((id) => (
-          <li key={id}>
+          <li key={id} className="community-row">
+            <Scene name={CHALLENGE_SCENES[id]} sizes="9rem" />
+            <div>
             <h3>{CHALLENGES[id].title}</h3>
             <p>{CHALLENGES[id].detail}</p>
             <button type="button" className="button button-outline" aria-label={`Try “${CHALLENGES[id].title}”`} onClick={() => actions.run({ type: "take-challenge", challenge: id }, { success: "It’s on your page." })}>Try this</button>
+            </div>
           </li>
         ))}
       </ul>
@@ -197,9 +195,9 @@ function Notes() {
   return (
     <section>
       <h2>What people told you</h2>
-      <ul className="cards">
-        {notes.map((note) => (
-          <li key={note.id}>
+      <ul className="postcards">
+        {[...notes].sort((a, b) => b.at.localeCompare(a.at)).map((note) => (
+          <li key={note.id} data-kind={note.kind}>
             <p className="body">{note.body}</p>
             <p className="muted">{note.kind === "appreciation" ? `Thank you from ${note.from}` : "Private feedback for you as the host"}, {note.planTitle}, {formatWhen(note.at)}</p>
           </li>

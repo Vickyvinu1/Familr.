@@ -9,9 +9,11 @@ import { formatDate, formatRange } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
 import { INTERESTS, LOCALITIES, type Cost, type Failure, type Plan, type State } from "@/lib/domain/types";
 import { blankForm, breakfastAfter, repeatForm, toDraft, type PlanForm, type StageForm } from "@/lib/plan-form";
+import { INTEREST_SCENES, sceneFor } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { SelectField, TextField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead, Scene } from "./scene";
 import { costText } from "./previews";
 
 const FORMATS: Record<Plan["format"], string> = { "open-plan": "Open plan, for company this once", community: "Community activity, something regular", paid: "Paid experience, at your price" };
@@ -77,6 +79,7 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
       <div className="page narrow">
         <h1 ref={previewTitle} tabIndex={-1}>Check it before you publish</h1>
         <section className="panel">
+          <Scene name={sceneFor({ id: "new", title: draft.title, interest: draft.interest, stages: draft.stages as unknown as Plan["stages"] })} className="detail-art" sizes="(min-width: 768px) 40rem, 100vw" />
           <h2>{draft.title}</h2>
           <p>{FORMATS[draft.format]}, {LOCALITIES[draft.locality]}</p>
           {draft.stages.map((stage, index) => (
@@ -109,10 +112,11 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
 
   return (
     <div className="page narrow">
-      <h1>{repeating ? "Same again?" : "Make a plan others can join"}</h1>
-      <p className="lede">
+      <PageHead scene={repeating ? "coffee-friends" : "create"} title={repeating ? "Same again?" : "Make a plan others can join"}>
+        <p className="lede">
         {repeating ? "We’ve copied the details to next week. Change anything you like, or leave it." : "Keep it small and specific. You can share real costs, but not make a profit."}
       </p>
+      </PageHead>
       {repeating ? null : (
         <Demand
           onUse={(interest, locality, slot) => {
@@ -200,6 +204,7 @@ function Demand({ onUse }: DemandProps) {
       <ul className="demand">
         {demandTotals(state).map(({ interest, locality, slot, label }) => (
           <li key={`${interest}-${locality}-${slot}`}>
+            <Scene name={INTEREST_SCENES[interest]} sizes="6rem" />
             <p><strong>{label}</strong><br />{INTERESTS[interest]} in {LOCALITIES[locality]}, {SLOTS[slot]}</p>
             <button
               type="button"

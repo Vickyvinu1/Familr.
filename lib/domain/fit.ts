@@ -22,6 +22,10 @@ function withinLimits(preferences: Preferences, item: Plan | Outing): boolean {
 }
 
 /** Interest, budget and company are limits. Area only changes the order. */
+/** Who it suits, in the host’s words. Nothing when the host kept the standard line. */
+export const goodForLine = ({ goodFor }: { goodFor: string }) =>
+  /^anyone who’d enjoy it/i.test(goodFor) ? undefined : `Good for: ${goodFor.charAt(0).toLowerCase()}${goodFor.slice(1)}.`;
+
 export function search(state: State, preferences: Preferences): { plans: Plan[]; outings: Outing[] } {
   const away = (item: Plan | Outing) =>
     preferences.locality && item.locality !== preferences.locality ? 1 : 0;

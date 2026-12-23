@@ -1,5 +1,9 @@
 "use client";
 
+import { ChatsCircleIcon } from "@phosphor-icons/react/dist/ssr/ChatsCircle";
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
+import { HandHeartIcon } from "@phosphor-icons/react/dist/ssr/HandHeart";
+import { NotePencilIcon } from "@phosphor-icons/react/dist/ssr/NotePencil";
 import Link from "next/link";
 import { useState } from "react";
 import { SLOTS } from "@/lib/domain/demand";
@@ -9,20 +13,28 @@ import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { CheckField, CheckGroup, SelectField, WordsField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead } from "./scene";
+import { Steps } from "./steps";
 import { Block, Report } from "./safety";
 
 const list = new Intl.ListFormat("en-IN");
+
+/** What needs an answer first, what’s finished last */
+const ORDER: Array<BuddyRequest["status"]> = ["offered", "matched", "open", "resolved", "ended", "expired", "withdrawn"];
 
 export function Buddy() {
   const { state, actions, meta } = useFamilr();
   if (!meta.ready) return <Loading />;
   const { buddy, requests, openRequests } = state.social;
-  const asked = requests.filter(({ role }) => role === "asker");
+  const asked = requests.filter(({ role }) => role === "asker").sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const helping = requests.filter(({ role }) => role === "buddy");
   return (
     <div className="page narrow">
-      <h1>A hand with one practical thing</h1>
-      <p className="lede">City Buddies are volunteers who know Bengaluru. It’s free, and it’s for things like finding a market, trying a bus route or turning up to a first activity.</p>
+      <PageHead scene="buddy" title="A hand with one practical thing">
+        <p className="lede">City Buddies are volunteers who know Bengaluru. It’s free, and it’s for things like finding a market, trying a bus route or turning up to a first activity.</p>
+      </PageHead>
+
+      <Steps steps={[[NotePencilIcon, "Ask", "Say what you need"], [HandHeartIcon, "Someone offers", "They don’t see your name yet"], [CheckCircleIcon, "You choose", "Or wait for someone else"], [ChatsCircleIcon, "Talk", "For this one thing"]]} />
 
       {asked.length ? (
         <section>

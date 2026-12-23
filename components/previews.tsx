@@ -1,12 +1,15 @@
 "use client";
 
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
+import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import Link from "next/link";
-import { explainFit, formatRupees } from "@/lib/domain/fit";
+import { explainFit, formatRupees, goodForLine } from "@/lib/domain/fit";
 import { seatsLeft } from "@/lib/domain/selectors";
 import { formatRange, formatShortDate } from "@/lib/domain/time";
 import { LOCALITIES, type Cost, type Outing, type Plan } from "@/lib/domain/types";
-import { Doorway } from "./doorway";
+import { sceneFor } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
+import { Scene } from "./scene";
 
 export function costText(cost: Cost): string {
   if (cost.kind === "free") return "Free";
@@ -22,23 +25,26 @@ export function placesText(left: number): string {
 function Reason({ item }: { item: Plan | Outing }) {
   const { state } = useFamilr();
   const { suits } = explainFit(state, state.preferences, item);
-  return <p className="preview-reason">{suits[0] ?? `Good for: ${item.goodFor.charAt(0).toLowerCase()}${item.goodFor.slice(1)}.`}</p>;
+  const reason = suits[0] ?? goodForLine(item);
+  return reason ? <p className="preview-reason">{reason}</p> : null;
 }
 
 export function PlanPreview({ plan }: { plan: Plan }) {
   const { state } = useFamilr();
   const [first, ...rest] = plan.stages;
   const status = state.stages[first.id];
+  const mine = status === "confirmed" ? { status, text: plan.hostId === "you" ? "You’re hosting" : "You’re going", Icon: CheckCircleIcon } : status === "waitlisted" ? { status, text: "You’re on the waitlist", Icon: HourglassMediumIcon } : null;
   return (
     <li className="preview">
-      <Doorway className="preview-art" scene={plan.interest} time={first.start} />
+      <Scene className="preview-art" name={sceneFor(plan)} />
       <div className="preview-body">
+        {mine ? <p className="going" data-status={mine.status}><mine.Icon size={20} weight="fill" aria-hidden="true" />{mine.text}</p> : null}
         <h3><Link href={`/plans/${plan.id}`}>{plan.title}</Link></h3>
         <p>{formatShortDate(first.date)}, {formatRange(first.start, first.end)}<br />{LOCALITIES[plan.locality]}</p>
         <p className="muted">
           {plan.format === "paid" ? "Paid experience, " : ""}{costText(first.cost)}<br />{plan.circleId ? <>Only your circle can see this<br /></> : null}
-          {status === "confirmed" ? "You’re going" : status === "waitlisted" ? "You’re on the waitlist" : placesText(seatsLeft(state, first))}
-          {rest.length ? `, optional ${rest[0]!.title.toLowerCase()} after` : ""}
+          {mine ? null : placesText(seatsLeft(state, first))}
+          {rest.length ? `${mine ? "" : ", "}optional ${rest[0]!.title.toLowerCase()} after` : ""}
         </p>
         <Reason item={plan} />
       </div>
@@ -49,7 +55,7 @@ export function PlanPreview({ plan }: { plan: Plan }) {
 export function OutingPreview({ outing }: { outing: Outing }) {
   return (
     <li className="preview">
-      <Doorway className="preview-art" scene={outing.scene ?? outing.interest} time={outing.bestFrom} />
+      <Scene className="preview-art" name={sceneFor(outing)} />
       <div className="preview-body">
         <h3><Link href={`/plans/${outing.id}`}>{outing.title}</Link></h3>
         <p>Any day, best {formatRange(outing.bestFrom, outing.bestTo)}<br />{LOCALITIES[outing.locality]}</p>

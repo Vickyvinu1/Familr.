@@ -28,7 +28,7 @@ test("asking a community, and thanking the person who helped", async ({ page }) 
   await page.getByRole("button", { name: "This helped" }).click();
   await expect(page.getByText("You found this helpful")).toBeVisible();
 
-  await page.getByText("Something wrong?").last().click();
+  await page.getByLabel("Something wrong?").last().click();
   await page.getByText("Report this post").last().click();
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByText("Nobody you’ve reported is told it was you.")).toBeVisible();
