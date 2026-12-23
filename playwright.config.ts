@@ -17,7 +17,7 @@ export default defineConfig({
   webServer: {
     command: `npm run start -- -p ${PORT}`,
     url: `http://localhost:${PORT}`,
-    // Shows the AI button. Tests answer the request themselves, so nothing is sent.
-    env: { ANTHROPIC_API_KEY: "test-only" },
+    // Shows the AI button. Opens the map too. Tests answer both themselves, so nothing is sent.
+    env: { ANTHROPIC_API_KEY: "test-only", GOOGLE_MAPS_KEY: "test-only", GOOGLE_MAPS_OPEN: "on" },
   },
 });

@@ -410,5 +410,6 @@ export function initialState(): State {
     social: initialSocial(),
     offerEnds: {},
     visits: {},
+    myPlaces: [],
   };
 }

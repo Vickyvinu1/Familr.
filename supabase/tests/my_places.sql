@@ -1,0 +1,40 @@
+-- Saved, to do and been, for places found on Google Maps
+reset role;
+insert into auth.users (id) values (test.id('mp-one')), (test.id('mp-two')), (test.id('mp-nameless'));
+insert into public.profiles (id, first_name) values (test.id('mp-one'), 'One'), (test.id('mp-two'), 'Two');
+
+select test.act_as('mp-one');
+select public.act_place('{"type": "keep-place", "id": "ChIJ_place-one", "kind": "eat", "stage": "saved", "on": null, "name": "A name from Google"}');
+select test.is(public.my_places() -> 0 ->> 'stage', 'saved', 'a place can be saved');
+select test.is(public.my_places()::text like '%A name%', false, 'and nothing but its ID is kept from Google');
+select public.act_place(jsonb_build_object('type', 'keep-place', 'id', 'ChIJ_place-one', 'kind', 'eat', 'stage', 'todo', 'on', (now() at time zone 'Asia/Kolkata')::date + 2));
+select test.is(jsonb_array_length(public.my_places()), 1, 'moving it to the to-do list doesn’t copy it');
+select test.is(public.my_places() -> 0 ->> 'on', ((now() at time zone 'Asia/Kolkata')::date + 2)::text, 'with a day');
+select public.act_place('{"type": "note-place", "id": "ChIJ_place-one", "note": "Try the breakfast"}');
+select public.act_place('{"type": "went-place", "id": "ChIJ_place-one"}');
+select public.act_place('{"type": "went-place", "id": "ChIJ_place-one"}');
+select test.is((select p ->> 'stage' || ' ' || jsonb_array_length(p -> 'visits') || ' ' || coalesce(p ->> 'on', 'no day') || ' ' || (p ->> 'note') from (select public.my_places() -> 0 p) x), 'been 1 no day Try the breakfast', 'going counts once a day, clears the day and keeps the note');
+select test.fails('select public.act_place(''{"type": "keep-place", "id": "ChIJ_place-two", "kind": "eat", "stage": "todo", "on": "2020-01-01"}'')', 'next four weeks', 'a day that has gone is refused');
+select test.fails('select public.act_place(''{"type": "keep-place", "id": "ChIJ_place-two", "kind": "eat", "stage": "been", "on": null}'')', 'Save it or put it', 'nobody has been without going');
+select test.fails('select public.act_place(''{"type": "keep-place", "id": "<script>", "kind": "eat", "stage": "saved", "on": null}'')', 'couldn’t save', 'an ID has to look like one');
+select test.fails('select public.act_place(''{"type": "went-place", "id": "ChIJ_place-two"}'')', 'Save this place first', 'only a kept place can be visited');
+select test.fails('select * from private.my_places', 'permission denied', 'the table itself is closed');
+reset role;
+insert into private.my_places (member_id, place_id, kind, stage) select test.id('mp-one'), 'ChIJ_filler-' || n, 'fun', 'saved' from generate_series(1, 199) n;
+select test.act_as('mp-one');
+select test.fails('select public.act_place(''{"type": "keep-place", "id": "ChIJ_place-two", "kind": "eat", "stage": "saved", "on": null}'')', '200 places', 'there’s a limit');
+select public.act_place('{"type": "keep-place", "id": "ChIJ_place-one", "kind": "eat", "stage": "saved", "on": null}');
+
+select test.act_as('mp-two');
+select test.is(jsonb_array_length(public.my_places()), 0, 'nobody sees anyone else’s places');
+select public.act_place('{"type": "drop-place", "id": "ChIJ_place-one"}');
+select test.act_as('mp-nameless');
+select test.fails('select public.act_place(''{"type": "keep-place", "id": "ChIJ_place-two", "kind": "eat", "stage": "saved", "on": null}'')', 'first name', 'an account without a name can’t save');
+reset role;
+select test.is((select count(*)::integer from private.my_places where member_id = test.id('mp-one')), 200, 'or removes them');
+set role anon;
+select test.fails('select public.my_places()', 'permission denied', 'a visitor has no places');
+reset role;
+select test.act_as('mp-one'); select public.delete_account(); reset role;
+select test.is((select count(*)::integer from private.my_places), 0, 'deleting an account deletes its places');
+delete from auth.users where id in (test.id('mp-two'), test.id('mp-nameless'));

@@ -20,7 +20,7 @@ const LINKS = [
 ];
 
 /** Pages that belong to a tab without being in it */
-const SECTIONS: Record<string, string[]> = { "/explore": ["/plans"], "/circles": ["/talk"], "/community": ["/community/", "/buddy"], "/create": ["/creator"] };
+const SECTIONS: Record<string, string[]> = { "/explore": ["/plans", "/nearby", "/places"], "/circles": ["/talk"], "/community": ["/community/", "/buddy"], "/create": ["/creator"] };
 
 function Links({ iconSize }: { iconSize: number }) {
   const path = usePathname();
