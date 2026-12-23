@@ -21,6 +21,7 @@ The chosen name and archway artwork supersede early naming and design exploratio
 | Next.js, React, TypeScript, plain CSS | Claude, open to change | Follows DESIGN.md and the Vercel skills. |
 | Claude Opus 5.6 for explanations | Claude, open to change | One short call, only when someone asks. It needs 30-day data retention at Anthropic. |
 | Communities, City Buddy, rewards and paid experiences left out | Claude, open to change | Each needs an operating decision first. |
+| Private preview on Vercel before anything public | Vinayak | See it online first. Vercel sign-in covers every address. Vercel has no access to the repository yet, so commit `dbe0bc4` was deployed directly and later commits do not go online by themselves. |
 | A general “copy a link to familr”, no event or circle invitations | Claude, open to change | Supports word of mouth within the ban on external invitations. |
 
 **AI limits:** it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message.
