@@ -2,18 +2,20 @@
 -- Members’ own accounts, plans and posts stay. Safe to run at any time, and more than once.
 do $$
 declare
-  -- What add.sql wrote for the first member
+  -- What add.sql wrote that isn’t tied to a made-up person
   v_added jsonb := '{}';
   v_people uuid[] := array(select id from auth.users where raw_app_meta_data ->> 'sample' = 'true');
   v_plans bigint[];
   v_circles bigint[];
-  v_requests bigint[] := array(select id from private.buddy_requests where buddy_id = any (v_people) or asker_id = any (v_people) or details like '(Sample) %');
-  v_benefits bigint[] := array(select id from private.benefits where partner like 'Sample %');
+  v_requests bigint[];
+  v_benefits bigint[];
 begin
   if to_regclass('samples.added') is not null then
     execute 'select coalesce(jsonb_object_agg(kind, ids), ''{}'') from (select kind, jsonb_agg(id) as ids from samples.added group by kind) a' into v_added;
   end if;
   v_plans := array(select id from public.plans where host_id = any (v_people) or v_added -> 'plan' ? id::text);
+  v_requests := array(select id from private.buddy_requests where buddy_id = any (v_people) or asker_id = any (v_people) or v_added -> 'request' ? id::text);
+  v_benefits := array(select id from private.benefits where v_added -> 'benefit' ? id::text);
   v_circles := array(select id from private.circles where plan_id = any (v_plans) or started_by = any (v_people) or v_added -> 'circle' ? id::text);
 
   -- Nothing links these to a person or plan strongly enough to go with them

@@ -1,5 +1,5 @@
 -- Fictional people and activity, so a test version has something to try. Never run this where real newcomers have joined.
--- The first member also gets a history, at the end. Every made-up person is called “Name (sample)”, uses an address that can’t receive email, and can’t sign in.
+-- The first member also gets a history, at the end. Nothing on screen marks the made-up people, so keep this version private. Each uses an address that can’t receive email, and can’t sign in.
 -- Dates count from today, so run remove.sql and then this again when the plans have passed.
 /** Sample people are numbered from 1. Number 0 is the first real member. */
 create or replace function pg_temp.person(n integer) returns uuid language sql stable as $$
@@ -77,6 +77,10 @@ begin
   if exists (select 1 from auth.users where raw_app_meta_data ->> 'sample' = 'true') then
     raise exception 'The samples are already here. Run remove.sql first.';
   end if;
+  -- Nothing on screen says which records are made up. The people carry a mark in auth.users, and this lists the rest for remove.sql.
+  create schema samples;
+  create table samples.added (kind text not null, id text not null, primary key (kind, id));
+  alter table samples.added enable row level security;
 
   -- People
   create temp table sample_people on commit drop as select * from (values
@@ -105,44 +109,44 @@ begin
   select '00000000-0000-0000-0000-000000000000', pg_temp.person(n), 'authenticated', 'authenticated', lower(name) || '@sample.example', '{"sample": true}', '{}',
     now() - days * interval '1 day', now(), '2099-01-01', '', '', '', '' from sample_people;
   insert into public.profiles (id, first_name, confirmed_adult_at, created_at)
-  select pg_temp.person(n), name || ' (sample)', now() - days * interval '1 day', now() - days * interval '1 day' from sample_people;
+  select pg_temp.person(n), name, now() - days * interval '1 day', now() - days * interval '1 day' from sample_people;
   insert into private.settings (member_id, about) select pg_temp.person(n), about from sample_people;
 
   -- Plans coming up. The venues are made up too.
   v_plan := pg_temp.plan(1, 'Easy badminton, then chai', 'badminton', 'hsr', 'open-plan', jsonb_build_array(
-    pg_temp.part('Badminton', sat, '08:00', '09:30', 'Sample Court, HSR Layout', 'share', 150, 6),
-    pg_temp.part('Chai', sat, '09:45', '10:30', 'Sample Café, HSR Layout', 'venue', 80, 8)), array[2, 5, 12]);
+    pg_temp.part('Badminton', sat, '08:00', '09:30', 'Court, HSR Layout', 'share', 150, 6),
+    pg_temp.part('Chai', sat, '09:45', '10:30', 'Café, HSR Layout', 'venue', 80, 8)), array[2, 5, 12]);
   perform pg_temp.say('plan-' || v_plan, 1, '5 hours', 'I have two spare rackets. Tell me if you need one.');
   perform pg_temp.say('plan-' || v_plan, 5, '4 hours', 'Yes please! I haven’t played since school.');
   perform pg_temp.say('plan-' || v_plan, 1, '3 hours', 'Perfect, most of us haven’t either.');
   perform pg_temp.plan(6, 'Slow walk before breakfast', 'walks', 'jayanagar', 'open-plan', jsonb_build_array(
-    pg_temp.part('Walk', sun, '06:45', '08:00', 'Sample Park gate, Jayanagar', 'free', 0, 10)), array[9, 14, 7], 3);
+    pg_temp.part('Walk', sun, '06:45', '08:00', 'Park gate, Jayanagar', 'free', 0, 10)), array[9, 14, 7], 3);
   v_plan := pg_temp.plan(4, 'Board games for first-timers', 'games', 'indiranagar', 'community', jsonb_build_array(
-    pg_temp.part('Games', fri, '19:00', '21:30', 'Sample Games Room, Indiranagar', 'venue', 200, 8)), array[3, 11, 9, 2]);
+    pg_temp.part('Games', fri, '19:00', '21:30', 'Games Room, Indiranagar', 'venue', 200, 8)), array[3, 11, 9, 2]);
   perform pg_temp.say('plan-' || v_plan, 4, '1 day', 'Nobody needs to know any rules. We’ll start with something short.');
   perform pg_temp.plan(3, 'Bring a dish from home', 'food', 'koramangala', 'open-plan', jsonb_build_array(
-    pg_temp.part('Lunch', sun, '12:30', '14:30', 'Sample Community Kitchen, Koramangala', 'share', 120, 10)), array[10, 14, 11, 5]);
+    pg_temp.part('Lunch', sun, '12:30', '14:30', 'Community Kitchen, Koramangala', 'share', 120, 10)), array[10, 14, 11, 5]);
   perform pg_temp.plan(12, 'Thursday evening lake loop', 'walks', 'hsr', 'open-plan', jsonb_build_array(
-    pg_temp.part('Walk', thu, '18:30', '19:30', 'Sample Lake gate, HSR Layout', 'free', 0, 8)), array[13]);
+    pg_temp.part('Walk', thu, '18:30', '19:30', 'Lake gate, HSR Layout', 'free', 0, 8)), array[13]);
   perform pg_temp.plan(8, 'Weekday badminton after work', 'badminton', 'indiranagar', 'community', jsonb_build_array(
-    pg_temp.part('Badminton', tue, '19:30', '21:00', 'Sample Sports Hall, Indiranagar', 'share', 180, 8)), array[4, 11], 3);
+    pg_temp.part('Badminton', tue, '19:30', '21:00', 'Sports Hall, Indiranagar', 'share', 180, 8)), array[4, 11], 3);
   perform pg_temp.plan(9, 'Filter coffee and a bookshop', 'food', 'jayanagar', 'open-plan', jsonb_build_array(
-    pg_temp.part('Coffee', sat, '10:30', '11:30', 'Sample Coffee Bar, Jayanagar', 'venue', 100, 6),
-    pg_temp.part('Bookshop', sat, '11:45', '12:45', 'Sample Bookshop, Jayanagar', 'free', 0, 6)), array[14, 6], 1, false);
+    pg_temp.part('Coffee', sat, '10:30', '11:30', 'Coffee Bar, Jayanagar', 'venue', 100, 6),
+    pg_temp.part('Bookshop', sat, '11:45', '12:45', 'Bookshop, Jayanagar', 'free', 0, 6)), array[14, 6], 1, false);
   perform pg_temp.plan(10, 'Family morning in the park', 'walks', 'whitefield', 'open-plan', jsonb_build_array(
-    pg_temp.part('Park', sun, '09:00', '10:30', 'Sample Park, Whitefield', 'free', 0, 12)), array[7, 3]);
+    pg_temp.part('Park', sun, '09:00', '10:30', 'Park, Whitefield', 'free', 0, 12)), array[7, 3]);
   perform pg_temp.plan(11, 'Two-hour strategy game', 'games', 'koramangala', 'open-plan', jsonb_build_array(
-    pg_temp.part('Game', sat + 7, '16:00', '18:30', 'Sample Games Room, Koramangala', 'venue', 250, 5)), array[4, 13, 12]);
+    pg_temp.part('Game', sat + 7, '16:00', '18:30', 'Games Room, Koramangala', 'venue', 250, 5)), array[4, 13, 12]);
   -- Full, so it has a waitlist
   v_plan := pg_temp.plan(2, 'Doubles for four', 'badminton', 'whitefield', 'open-plan', jsonb_build_array(
-    pg_temp.part('Doubles', sat, '17:00', '18:30', 'Sample Court, Whitefield', 'share', 200, 4)), array[1, 8, 13]);
+    pg_temp.part('Doubles', sat, '17:00', '18:30', 'Court, Whitefield', 'share', 200, 4)), array[1, 8, 13]);
   perform pg_temp.act_as(12);
   perform public.join_waitlist((select id from public.stages where plan_id = v_plan));
 
   -- Plans that are over
-  v_badminton := pg_temp.past_plan(1, 'After-work badminton', 'badminton', 'hsr', pg_temp.part('Badminton', -1, '18:30', '20:00', 'Sample Court, HSR Layout', 'share', 150, 10), array[2, 3]);
-  v_games := pg_temp.past_plan(4, 'Rainy day board games', 'games', 'indiranagar', pg_temp.part('Games', sat - 14, '15:00', '18:00', 'Sample Games Room, Indiranagar', 'venue', 200, 8), array[5, 11, 12]);
-  v_walk := pg_temp.past_plan(6, 'First walk of the month', 'walks', 'jayanagar', pg_temp.part('Walk', sun - 14, '06:45', '08:00', 'Sample Park gate, Jayanagar', 'free', 0, 10), array[7, 10]);
+  v_badminton := pg_temp.past_plan(1, 'After-work badminton', 'badminton', 'hsr', pg_temp.part('Badminton', -1, '18:30', '20:00', 'Court, HSR Layout', 'share', 150, 10), array[2, 3]);
+  v_games := pg_temp.past_plan(4, 'Rainy day board games', 'games', 'indiranagar', pg_temp.part('Games', sat - 14, '15:00', '18:00', 'Games Room, Indiranagar', 'venue', 200, 8), array[5, 11, 12]);
+  v_walk := pg_temp.past_plan(6, 'First walk of the month', 'walks', 'jayanagar', pg_temp.part('Walk', sun - 14, '06:45', '08:00', 'Park gate, Jayanagar', 'free', 0, 10), array[7, 10]);
 
   -- Existing members were at the badminton, so they can try what comes after a plan
   insert into public.places (stage_id, member_id, status)
@@ -160,7 +164,7 @@ begin
   perform pg_temp.say('circle-' || v_circle, 3, '9 hours', 'I’m in. My arms may have recovered by then.');
   perform pg_temp.act_as(1);
   perform public.publish_plan(jsonb_build_object('title', 'Badminton again, just us', 'interest', 'badminton', 'locality', 'hsr', 'format', 'open-plan', 'circle_id', v_circle,
-    'stages', jsonb_build_array(pg_temp.part('Badminton', tue, '18:30', '20:00', 'Sample Court, HSR Layout', 'share', 150, 8))));
+    'stages', jsonb_build_array(pg_temp.part('Badminton', tue, '18:30', '20:00', 'Court, HSR Layout', 'share', 150, 8))));
   insert into private.circles (name, plan_id, started_by) values ('Rainy day board games', v_games, pg_temp.person(4)) returning id into v_circle;
   insert into private.circle_members select v_circle, pg_temp.person(n), 'joined' from unnest(array[4, 5, 11]) n;
   perform pg_temp.say('plan-' || v_badminton, 1, '12 hours', 'Thanks for coming, everyone. Someone left a blue water bottle.');
@@ -187,9 +191,10 @@ begin
   -- An offer waiting for each existing member, so they can meet a buddy straight away
   for v_member in select id from public.profiles where id not in (select pg_temp.person(n) from sample_people) order by created_at limit 5 loop
     insert into private.buddy_requests (asker_id, buddy_id, topic, locality, slot, details, status)
-    values (v_member, pg_temp.person(7), 'transport', 'hsr', 'saturday-morning', '(Sample) How do I get around without a car?', 'offered') returning id into v_id;
-    perform pg_temp.say('buddy-' || v_id, 7, '1 minute', 'Hello, I’m Lakshmi, a sample buddy. Where do you travel most often?');
-    insert into private.notes (plan_id, kind, from_id, to_id, body) values (v_badminton, 'appreciation', pg_temp.person(2), v_member, '(Sample) Good to have you there. See you at the next one.');
+    values (v_member, pg_temp.person(7), 'transport', 'hsr', 'saturday-morning', 'How do I get around without a car?', 'offered') returning id into v_id;
+    insert into samples.added values ('request', v_id::text);
+    perform pg_temp.say('buddy-' || v_id, 7, '1 minute', 'Hello, I’m Lakshmi, your City Buddy. Where do you travel most often?');
+    insert into private.notes (plan_id, kind, from_id, to_id, body) values (v_badminton, 'appreciation', pg_temp.person(2), v_member, 'Good to have you there. See you at the next one.');
   end loop;
 
   -- Communities
@@ -227,9 +232,10 @@ begin
 
   -- Rewards. None of these partners exist, so the codes only work here.
   insert into private.benefits (partner, title, detail, credits, stock, ends_on) values
-    ('Sample Coffee Bar', 'A filter coffee', 'A made-up reward for testing. The code can’t be used anywhere.', 10, 25, private.today() + 60),
-    ('Sample Bookshop', '₹100 off a book', 'A made-up reward for testing. The code can’t be used anywhere.', 20, 15, private.today() + 60),
-    ('Sample Court', 'An hour of court time', 'A made-up reward for testing. The code can’t be used anywhere.', 40, 5, private.today() + 60);
+    ('Coffee Bar', 'A filter coffee', 'A made-up reward for testing. The code can’t be used anywhere.', 10, 25, private.today() + 60),
+    ('Bookshop', '₹100 off a book', 'A made-up reward for testing. The code can’t be used anywhere.', 20, 15, private.today() + 60),
+    ('Court', 'An hour of court time', 'A made-up reward for testing. The code can’t be used anywhere.', 40, 5, private.today() + 60);
+  insert into samples.added select 'benefit', id::text from private.benefits where partner in ('Coffee Bar', 'Bookshop', 'Court') and detail like 'A made-up reward for testing.%';
   insert into private.pool (credits, member_id) values (30, pg_temp.person(7)), (20, pg_temp.person(1));
 
   -- Waiting for the safety team
@@ -245,9 +251,6 @@ end $$;
 
 -- A history for the first member, who runs the test version: where they’ve been, who they’ve met and what they’ve done.
 -- What belongs to that member is listed in samples.added, so remove.sql can take these records and leave their own.
-create schema samples;
-create table samples.added (kind text not null, id text not null, primary key (kind, id));
-alter table samples.added enable row level security;
 select set_config('samples.me', coalesce((
   select profiles.id::text from public.profiles join auth.users on users.id = profiles.id
   where users.raw_app_meta_data ->> 'sample' is distinct from 'true' order by profiles.created_at limit 1), ''), false);
@@ -272,21 +275,21 @@ begin
   insert into samples.added values ('member', me::text);
 
   -- Where they’ve been, with others
-  v_met := array[pg_temp.past_plan(1, 'First Saturday badminton', 'badminton', 'hsr', pg_temp.part('Badminton', sat - 77, '08:00', '09:30', 'Sample Court, HSR Layout', 'share', 150, 8), array[0, 2, 15])];
-  v_walk := pg_temp.past_plan(6, 'Sunday walk and breakfast', 'walks', 'jayanagar', pg_temp.part('Walk', sun - 70, '06:45', '08:30', 'Sample Park gate, Jayanagar', 'free', 0, 10), array[0, 9, 16]);
+  v_met := array[pg_temp.past_plan(1, 'First Saturday badminton', 'badminton', 'hsr', pg_temp.part('Badminton', sat - 77, '08:00', '09:30', 'Court, HSR Layout', 'share', 150, 8), array[0, 2, 15])];
+  v_walk := pg_temp.past_plan(6, 'Sunday walk and breakfast', 'walks', 'jayanagar', pg_temp.part('Walk', sun - 70, '06:45', '08:30', 'Park gate, Jayanagar', 'free', 0, 10), array[0, 9, 16]);
   v_met := v_met || array[v_walk,
-    pg_temp.past_plan(4, 'Board games and biscuits', 'games', 'indiranagar', pg_temp.part('Games', fri - 56, '19:00', '21:30', 'Sample Games Room, Indiranagar', 'venue', 200, 8), array[0, 11, 17]),
-    pg_temp.past_plan(6, 'Lake loop at sunrise', 'walks', 'hsr', pg_temp.part('Walk', sun - 42, '06:30', '07:45', 'Sample Lake gate, HSR Layout', 'free', 0, 10), array[0, 16, 18]),
-    pg_temp.past_plan(3, 'A lunch from three states', 'food', 'koramangala', pg_temp.part('Lunch', sat - 35, '12:30', '14:30', 'Sample Community Kitchen, Koramangala', 'share', 200, 8), array[0, 10, 17, 11]),
-    pg_temp.past_plan(8, 'Weeknight doubles', 'badminton', 'indiranagar', pg_temp.part('Badminton', tue - 35, '19:30', '21:00', 'Sample Sports Hall, Indiranagar', 'share', 180, 8), array[0, 1, 15]),
-    pg_temp.past_plan(11, 'Puzzle night', 'games', 'indiranagar', pg_temp.part('Puzzles', fri - 21, '19:00', '21:00', 'Sample Games Room, Indiranagar', 'venue', 150, 8), array[0, 4, 17]),
-    pg_temp.past_plan(7, 'Old streets on foot', 'walks', 'jayanagar', pg_temp.part('Walk', sun - 21, '07:00', '09:00', 'Sample Market corner, Jayanagar', 'free', 0, 10), array[0, 14, 9]),
-    pg_temp.past_plan(15, 'Weekend rally', 'badminton', 'whitefield', pg_temp.part('Badminton', -3, '17:00', '18:30', 'Sample Court, Whitefield', 'share', 180, 6), array[0, 1, 18])];
+    pg_temp.past_plan(4, 'Board games and biscuits', 'games', 'indiranagar', pg_temp.part('Games', fri - 56, '19:00', '21:30', 'Games Room, Indiranagar', 'venue', 200, 8), array[0, 11, 17]),
+    pg_temp.past_plan(6, 'Lake loop at sunrise', 'walks', 'hsr', pg_temp.part('Walk', sun - 42, '06:30', '07:45', 'Lake gate, HSR Layout', 'free', 0, 10), array[0, 16, 18]),
+    pg_temp.past_plan(3, 'A lunch from three states', 'food', 'koramangala', pg_temp.part('Lunch', sat - 35, '12:30', '14:30', 'Community Kitchen, Koramangala', 'share', 200, 8), array[0, 10, 17, 11]),
+    pg_temp.past_plan(8, 'Weeknight doubles', 'badminton', 'indiranagar', pg_temp.part('Badminton', tue - 35, '19:30', '21:00', 'Sports Hall, Indiranagar', 'share', 180, 8), array[0, 1, 15]),
+    pg_temp.past_plan(11, 'Puzzle night', 'games', 'indiranagar', pg_temp.part('Puzzles', fri - 21, '19:00', '21:00', 'Games Room, Indiranagar', 'venue', 150, 8), array[0, 4, 17]),
+    pg_temp.past_plan(7, 'Old streets on foot', 'walks', 'jayanagar', pg_temp.part('Walk', sun - 21, '07:00', '09:00', 'Market corner, Jayanagar', 'free', 0, 10), array[0, 14, 9]),
+    pg_temp.past_plan(15, 'Weekend rally', 'badminton', 'whitefield', pg_temp.part('Badminton', -3, '17:00', '18:30', 'Court, Whitefield', 'share', 180, 6), array[0, 1, 18])];
   -- What they’ve hosted
-  v_supper := pg_temp.past_plan(0, 'Potluck for people far from home', 'food', 'indiranagar', pg_temp.part('Dinner', sat - 14, '19:00', '21:30', 'Sample Terrace, Indiranagar', 'share', 100, 8), array[3, 15, 18, 10]);
+  v_supper := pg_temp.past_plan(0, 'Potluck for people far from home', 'food', 'indiranagar', pg_temp.part('Dinner', sat - 14, '19:00', '21:30', 'Terrace, Indiranagar', 'share', 100, 8), array[3, 15, 18, 10]);
   v_mine := array[
-    pg_temp.past_plan(0, 'Coffee for new arrivals', 'food', 'koramangala', pg_temp.part('Coffee', sat - 49, '10:00', '11:30', 'Sample Coffee Bar, Koramangala', 'venue', 120, 6), array[5, 12, 14]),
-    pg_temp.past_plan(0, 'Beginners’ badminton, no pressure', 'badminton', 'hsr', pg_temp.part('Badminton', sat - 28, '08:00', '09:30', 'Sample Court, HSR Layout', 'share', 150, 6), array[2, 5, 13]),
+    pg_temp.past_plan(0, 'Coffee for new arrivals', 'food', 'koramangala', pg_temp.part('Coffee', sat - 49, '10:00', '11:30', 'Coffee Bar, Koramangala', 'venue', 120, 6), array[5, 12, 14]),
+    pg_temp.past_plan(0, 'Beginners’ badminton, no pressure', 'badminton', 'hsr', pg_temp.part('Badminton', sat - 28, '08:00', '09:30', 'Court, HSR Layout', 'share', 150, 6), array[2, 5, 13]),
     v_supper];
   insert into samples.added select 'plan', id::text from unnest(v_mine) id;
 
@@ -310,17 +313,17 @@ begin
   perform pg_temp.act_as(0);
   perform public.confirm_places(array(select stages.id from public.stages join public.plans on plans.id = plan_id where plans.title = 'Board games for first-timers' and host_id = pg_temp.person(4)));
   perform public.confirm_places(array(select stages.id from public.stages join public.plans on plans.id = plan_id where plans.title = 'Slow walk before breakfast' and host_id = pg_temp.person(6) order by starts_at limit 1));
-  v_plan := pg_temp.plan(16, 'Sunrise photo walk', 'walks', 'jayanagar', 'community', jsonb_build_array(pg_temp.part('Walk', sun + 7, '06:30', '08:30', 'Sample Garden gate, Jayanagar', 'free', 0, 8)), array[9, 17, 0]);
+  v_plan := pg_temp.plan(16, 'Sunrise photo walk', 'walks', 'jayanagar', 'community', jsonb_build_array(pg_temp.part('Walk', sun + 7, '06:30', '08:30', 'Garden gate, Jayanagar', 'free', 0, 8)), array[9, 17, 0]);
   perform pg_temp.say('plan-' || v_plan, 16, '7 hours', 'A phone camera is fine. The light does most of the work.');
-  perform pg_temp.plan(17, 'Everyone on the same side', 'games', 'indiranagar', 'open-plan', jsonb_build_array(pg_temp.part('Games', fri + 7, '19:00', '21:30', 'Sample Games Room, Indiranagar', 'venue', 200, 6)), array[4, 11, 0]);
-  v_plan := pg_temp.plan(15, 'Biryani, compared', 'food', 'indiranagar', 'open-plan', jsonb_build_array(pg_temp.part('Lunch', sat + 7, '12:30', '14:30', 'Sample Dining Room, Indiranagar', 'venue', 400, 8)), array[3, 10]);
+  perform pg_temp.plan(17, 'Everyone on the same side', 'games', 'indiranagar', 'open-plan', jsonb_build_array(pg_temp.part('Games', fri + 7, '19:00', '21:30', 'Games Room, Indiranagar', 'venue', 200, 6)), array[4, 11, 0]);
+  v_plan := pg_temp.plan(15, 'Biryani, compared', 'food', 'indiranagar', 'open-plan', jsonb_build_array(pg_temp.part('Lunch', sat + 7, '12:30', '14:30', 'Dining Room, Indiranagar', 'venue', 400, 8)), array[3, 10]);
   with saved as (insert into public.saved_items (member_id, item_id) select me, id from unnest(array[v_plan::text, 'moplahs', 'halasuru-lake']) id on conflict do nothing returning item_id)
   insert into samples.added select 'saved', item_id from saved;
-  v_plan := pg_temp.plan(0, 'Sunday coffee for new arrivals', 'food', 'koramangala', 'open-plan', jsonb_build_array(pg_temp.part('Coffee', sun, '10:00', '11:30', 'Sample Coffee Bar, Koramangala', 'venue', 120, 6)), array[5, 12, 18]);
+  v_plan := pg_temp.plan(0, 'Sunday coffee for new arrivals', 'food', 'koramangala', 'open-plan', jsonb_build_array(pg_temp.part('Coffee', sun, '10:00', '11:30', 'Coffee Bar, Koramangala', 'venue', 120, 6)), array[5, 12, 18]);
   insert into samples.added values ('plan', v_plan::text);
   perform pg_temp.say('plan-' || v_plan, 0, '9 hours', 'I’ve asked for the big table this time.');
   perform pg_temp.say('plan-' || v_plan, 12, '6 hours', 'You listened! See you Sunday.');
-  v_plan := pg_temp.plan(0, 'Saturday badminton for beginners', 'badminton', 'hsr', 'open-plan', jsonb_build_array(pg_temp.part('Badminton', sat + 7, '09:00', '10:30', 'Sample Court, HSR Layout', 'share', 150, 4)), array[2, 13, 15]);
+  v_plan := pg_temp.plan(0, 'Saturday badminton for beginners', 'badminton', 'hsr', 'open-plan', jsonb_build_array(pg_temp.part('Badminton', sat + 7, '09:00', '10:30', 'Court, HSR Layout', 'share', 150, 4)), array[2, 13, 15]);
   insert into samples.added values ('plan', v_plan::text);
   perform pg_temp.act_as(5);
   perform public.join_waitlist((select id from public.stages where plan_id = v_plan));
@@ -342,7 +345,7 @@ begin
   perform pg_temp.say('circle-' || v_circle, 18, '5 days', 'My mother is already dictating the recipe.');
   perform pg_temp.act_as(3);
   perform public.publish_plan(jsonb_build_object('title', 'Supper club, round two', 'interest', 'food', 'locality', 'indiranagar', 'format', 'open-plan', 'circle_id', v_circle,
-    'stages', jsonb_build_array(pg_temp.part('Dinner', sat + 7, '19:00', '21:30', 'Sample Terrace, Indiranagar', 'share', 100, 8))));
+    'stages', jsonb_build_array(pg_temp.part('Dinner', sat + 7, '19:00', '21:30', 'Terrace, Indiranagar', 'share', 100, 8))));
   insert into private.circles (name, started_by) values ('Kannada over coffee', pg_temp.person(14)) returning id into v_circle;
   insert into private.circle_members values (v_circle, pg_temp.person(14), 'joined'), (v_circle, pg_temp.person(5), 'joined'), (v_circle, me, 'invited');
 
@@ -414,8 +417,8 @@ begin
     ) a on conflict (member_id, kind, ref) do nothing returning id)
   insert into samples.added select 'award', id::text from earned;
   -- One reward used and some credits given away
-  insert into private.redemptions (member_id, benefit_id, from_pool, redeemed_at) select me, id, false, now() - interval '20 days' from private.benefits where partner = 'Sample Coffee Bar';
-  update private.benefits set stock = stock - 1 where partner = 'Sample Coffee Bar';
+  insert into private.redemptions (member_id, benefit_id, from_pool, redeemed_at) select me, id, false, now() - interval '20 days' from private.benefits where partner = 'Coffee Bar';
+  update private.benefits set stock = stock - 1 where partner = 'Coffee Bar';
   insert into private.pool (credits, member_id, created_at) values (20, me, now() - interval '9 days') returning id into v_id;
   insert into samples.added values ('pool', v_id::text);
   update private.awards set credits_left = 0 where id in (

@@ -24,16 +24,30 @@ select test.act_as('newcomer'); select public.social(); reset role;
 create table test.before as select * from test.everything();
 
 \i ../samples/add.sql
-select test.is((select count(*)::integer from public.profiles where first_name not like '% (sample)' and id in (select id from auth.users where raw_app_meta_data ->> 'sample' = 'true')), 0, 'every sample person is labelled');
+create function test.saying(word text) returns text language plpgsql as $$
+declare
+  t regclass;
+  found boolean;
+  result text := '';
+begin
+  for t in select oid::regclass from pg_class where relkind = 'r' and relnamespace::regnamespace::text in ('public', 'private') order by 1 loop
+    execute format('select exists (select 1 from %s x where x::text ilike ''%%'' || $1 || ''%%'')', t) into found using word;
+    if found then result := result || t || ' '; end if;
+  end loop;
+  return result;
+end $$;
+select test.is(test.saying('sample'), '', 'nothing a member can read says sample');
+select test.is((select count(*)::integer from samples.added where kind in ('request', 'benefit')), 3 + (select count(*)::integer from private.buddy_requests where details = 'How do I get around without a car?'), 'offers and rewards are listed for removal');
 select test.is((select count(*)::integer from auth.users where raw_app_meta_data ->> 'sample' = 'true' and (email not like '%.example' or banned_until < now() + interval '10 years')), 0, 'none of them can get email or sign in');
 
 create temp table met as select stages.plan_id, stages.id as stage_id from public.stages join public.plans on plans.id = plan_id where plans.title = 'After-work badminton';
 create temp table next_up as select stages.id as stage_id, plan_id from public.stages join public.plans on plans.id = plan_id where plans.title = 'Bring a dish from home';
 create temp table offer as select id from private.buddy_requests where asker_id = test.id('newcomer') and status = 'offered';
+create function test.sample_ids() returns setof uuid language sql security definer as $$ select id from auth.users where raw_app_meta_data ->> 'sample' = 'true' $$;
 grant select on met, next_up, offer to authenticated;
 select test.act_as('newcomer');
 select test.is(jsonb_array_length(test.seen('circles')), 4, 'nobody’s choice shows before the member answers');
-select public.answer_reconnection((select plan_id from met), array(select member_id from public.my_plan_people() where plan_id = (select plan_id from met) and first_name like '%(sample)'));
+select public.answer_reconnection((select plan_id from met), array(select member_id from public.my_plan_people() where plan_id = (select plan_id from met) and member_id in (select test.sample_ids())));
 select test.act('answer-circle', jsonb_build_object('planId', (select plan_id from met), 'join', true));
 select test.is((select jsonb_array_length(c -> 'members') from jsonb_array_elements(test.seen('circles')) c where c ->> 'planId' = (select plan_id::text from met)), 3, 'three sample people are in the circle');
 select test.act('say', jsonb_build_object('key', 'circle-' || (select c ->> 'id' from jsonb_array_elements(test.seen('circles')) c where c ->> 'planId' = (select plan_id::text from met)), 'body', 'Count me in'));
