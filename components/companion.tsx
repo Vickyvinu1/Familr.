@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AiMode } from "@/lib/ai/openai";
 import { advise, candidates, needsHelp, type Advice, type Direction, type Turn } from "@/lib/domain/companion";
 import { lookAround } from "@/lib/domain/nearby";
@@ -48,10 +48,10 @@ export function Companion({ ai }: { ai: AiMode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // The answer opens below the form, often out of sight, so go to it
   useEffect(() => {
-    if (!answer) return;
+    if (!answer || busy) return;
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
-  }, [answer]);
+  }, [answer, busy]);
   if (!meta.ready) return <Loading />;
   const list = candidates(state);
   const mode = meta.live && state.member ? ai : "off";
@@ -107,7 +107,7 @@ export function Companion({ ai }: { ai: AiMode }) {
         {talking ? <ul className="said" aria-label="What you’ve said">{turns.filter(({ from }) => from === "member").map((turn, index) => <li key={index}>{turn.text}</li>)}</ul> : null}
         {answer && !busy ? (
           <>
-            <h2>{answer.question ? "One small question" : answer.directions.length ? "You could try" : "Here’s a thought"}</h2>
+            <h2 ref={heading} tabIndex={-1}>{answer.question ? "One small question" : answer.directions.length ? "You could try" : "Here’s a thought"}</h2>
             <p>{answer.reply}</p>
             {answer.question ? (
               <div className="stack">

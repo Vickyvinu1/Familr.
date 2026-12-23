@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { initialState } from "@/lib/demo/catalogue";
 import { advise } from "@/lib/domain/companion";
 
-const found = (text: string) => advise(initialState(), text).ids;
+const found = (text: string) => advise(initialState(), text).directions.map(({ id }) => id ?? "");
 
 describe("matching plain words without AI", () => {
   it.each([
@@ -15,6 +15,6 @@ describe("matching plain words without AI", () => {
   });
   it("shows a weekly plan once", () => expect(found("games").filter((id) => id.startsWith("plan-family-games"))).toHaveLength(1));
   it("says so when there is nothing, and offers a way on", () => {
-    expect(advise(initialState(), "opera")).toEqual({ reply: "I couldn’t find that on familr yet. You could ask people, or start it yourself.", ids: ["community-new", "create"] });
+    expect(advise(initialState(), "opera")).toMatchObject({ reply: "I couldn’t find that on familr yet. You could ask people, or start it yourself.", directions: [{ id: "community-new" }, { id: "create" }] });
   });
 });
