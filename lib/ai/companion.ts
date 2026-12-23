@@ -128,7 +128,9 @@ export function createCompanion(ask: Ask) {
     ].join("\n\n");
     try {
       const answer = await ask({ system, schema: SCHEMA, turns: turns.map(({ from, text }) => ({ role: from === "member" ? "user" : "model", text: hideContacts(text) })) });
-      return answer ? readAdvice(answer, request, questionsLeft) : null;
+      const advice = answer ? readAdvice(answer, request, questionsLeft) : null;
+      if (!advice) console.error("Companion unavailable:", answer ? "the answer broke a rule" : "Gemini stopped early");
+      return advice;
     } catch (error) {
       console.error("Companion unavailable:", error instanceof Error ? error.message : "unknown error");
       return null;

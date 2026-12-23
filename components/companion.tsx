@@ -88,6 +88,7 @@ export function Companion({ ai, mapOpen }: { ai: GeminiMode; mapOpen: boolean })
               </div>
             ) : null}
             <ul className="cards">{answer.directions.map((each) => <Way key={each.id ?? each.search} way={each} href={list.find(({ id }) => id === each.id)?.href} facts={answer.ai ? list.find(({ id }) => id === each.id)?.facts : undefined} />)}</ul>
+            {!answer.ai && mode !== "off" && !needsHelp(turns.map((turn) => turn.text).join(". ")) ? <p className="hint">The AI isn’t answering right now, so this matches your words to what’s on familr.</p> : null}
             {answer.ai && answer.taste ? <Remember key={answer.taste} note={answer.taste} /> : null}
             {answer.ai && answer.directions.length ? <p className="hint">Suggested by AI. Check the details on each page before you go.</p> : null}
           </>

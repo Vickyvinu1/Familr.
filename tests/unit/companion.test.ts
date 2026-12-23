@@ -99,6 +99,12 @@ describe("what is sent", () => {
     expect(await createAsk("test-only", async () => reply("SAFETY"))(input)).toBeNull();
     await expect(createAsk("test-only", async () => new Response("", { status: 402 }))(input)).rejects.toThrow("402");
   });
+  it("tries again when Gemini is busy, then tries another model", async () => {
+    const input = { system: "s", turns: [{ role: "user" as const, text: "t" }], schema: {} };
+    const send = vi.fn<typeof fetch>(async (url) => (String(url).includes("3.1") ? new Response(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }] })) : new Response("", { status: 503 })));
+    expect(await createAsk("test-only", send, 0)(input)).toBe("{}");
+    expect(send).toHaveBeenCalledTimes(3);
+  });
   it("needs both a key and a choice of account", () => {
     expect(geminiMode({ GEMINI_API_KEY: "test-only" })).toBe("off");
     expect(geminiMode({ GEMINI_MODE: "on" })).toBe("off");
