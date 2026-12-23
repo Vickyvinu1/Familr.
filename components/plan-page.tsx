@@ -117,7 +117,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
               {goodForLine(plan) ? <><dt>Good for</dt><dd>{plan.goodFor}</dd></> : null}
               {plan.bring ? null : <><dt>Bring</dt><dd>Agree the details with your group.</dd></>}
               {facts.map(({ name, value }) => (value ? <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment> : null))}
-              <dt>Your host</dt><dd>{mine ? "You" : `${hostName(state, plan)}. familr doesn’t check who hosts are, so meet in public.`}</dd>
+              <dt>Your host</dt><dd>{mine ? "You" : `${hostName(state, plan).replace(/^a/, "A")}. familr doesn’t check who hosts are, so meet in public.`}</dd>
               <dt>Changing your mind</dt><dd>{plan.cancellation}</dd>
             </dl>
             {gaps.length ? <p className="hint">The host hasn’t said yet: {new Intl.ListFormat("en-IN").format(gaps)}.</p> : null}
