@@ -83,7 +83,7 @@ Status, evidence and release steps are in [the tracker](f01-f10-progress.md).
 - **Opening days and best times are separate.** Unknown hours say “Check hours before going”. A plan that lands on a closed day is flagged and never moved.
 - **The current search isn’t the profile.** Changing one filter on Explore keeps what someone said when they started.
 - **Food choices never leave the browser**, not in links, the AI request or measuring. A diet is strict. A place we know too little about is listed under “Check these first”.
-- **Home leads with one thing and offers at most two more.** How someone feels today isn’t stored.
+- **Home keeps the look it had.** Vinayak preferred the Home and interface already online, so the first version of this work, with a new top card, was undone the same day. The most pressing thing takes the “Coming up” card, and up to two more go in the “Waiting for you” list. “What feels right today?” is a row of buttons above the ideas, and isn’t stored. New details use the existing cards, lists and “+ Add” openers.
 - **Host details are optional**, and gaps read as “The host hasn’t said yet”. Text that looks like a home address is refused.
 - **Joining is checked against what the person saw.** If the price or time has changed, nothing is booked until they press again.
 - **What someone was doing survives sign-in in a new tab**, for an hour, and is used once.

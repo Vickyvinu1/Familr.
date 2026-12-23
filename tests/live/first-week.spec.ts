@@ -19,6 +19,7 @@ async function publishGame(page: Page, title: string) {
   await page.getByLabel("Ends").nth(1).fill("10:00");
   await page.getByLabel("Where to meet").nth(1).fill("The stall next door");
   await page.getByLabel("Amount each, in ₹").nth(1).fill("80");
+  await page.getByText("Help someone new decide").click();
   await page.getByLabel("Skill level").selectOption("new");
   await page.getByLabel("First-timers").selectOption("yes");
   await page.getByLabel("What to bring").fill("Non-marking shoes");
@@ -61,7 +62,7 @@ test("what a host says reaches a guest, who finishes in the tab their email open
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(path);
-  for (const text of ["New or rusty", "New people are welcome", "Non-marking shoes", "By the notice board"]) await expect(page.getByText(text)).toBeVisible();
+  for (const text of ["New or rusty", "New people are welcome", "Non-marking shoes", "By the notice board"]) await expect(page.getByText(text).first()).toBeVisible();
   await expect(page.getByText("The host hasn’t said yet: how easy it is to get in.")).toBeVisible();
   await expect(page.getByText("Kavya")).toHaveCount(0);
   await page.getByLabel("Add badminton").check();
@@ -181,7 +182,7 @@ test("a closed day can’t be chosen, and a day that becomes closed is flagged b
   // As if it had been planned before anyone knew
   sql(`alter table private.intentions disable trigger check_open_day; update private.intentions set on_date = '${monday}' where member_id = (select id from public.profiles where first_name = 'Joseph' order by created_at desc limit 1); alter table private.intentions enable trigger check_open_day`);
   await page.goto("/home");
-  await expect(page.getByRole("heading", { name: "Breakfast at MTR in HSR needs another day" })).toBeVisible();
+  await expect(page.getByText("Breakfast at MTR in HSR needs another day.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Choose another day" }).click();
   await expect(page.getByText(/^On your week for Mon/)).toBeVisible();
   await page.getByRole("button", { name: /^Move it to/ }).click();

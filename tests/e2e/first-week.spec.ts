@@ -38,8 +38,8 @@ test("Kavya skips the questions, walks alone and comes back", async ({ page }) =
   await expect(page.getByRole("heading", { name: "One lap of the lake" })).toBeVisible();
   await demo(page, /^Skip to/);
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  const next = page.getByRole("article", { name: "What to do next" });
-  await expect(next.getByRole("heading", { name: "Go back to one lap of the lake?" })).toBeVisible();
+  const next = page.getByRole("listitem").filter({ hasText: "Go back to one lap of the lake?" });
+  await expect(next).toBeVisible();
   await expectSound(page);
   await shot(page, "kavya-home-returning");
   await next.getByRole("link", { name: "Pick a day" }).click();
@@ -49,7 +49,7 @@ test("Kavya skips the questions, walks alone and comes back", async ({ page }) =
 test("Rohan finds badminton in HSR, minds the budget, plays and goes again", async ({ page }) => {
   await page.goto("/explore?interest=badminton&area=hsr&with=small&budget=200");
   await expect(results(page)).toHaveText("2 suggestions: 1 with other people and 1 with a waitlist.");
-  await expect(page.getByText("HSR Layout · ₹150 · two places left")).toBeVisible();
+  await expect(page.getByText("2 places left, optional chai after")).toBeVisible();
   for (const elsewhere of ["Weeknight doubles", "The shaded avenue walk", "Half an hour of wall practice"]) await expect(page.getByRole("link", { name: elsewhere })).toHaveCount(0);
   await expectSound(page);
   await shot(page, "rohan-explore-hsr");
@@ -70,7 +70,7 @@ test("Rohan finds badminton in HSR, minds the budget, plays and goes again", asy
   });
 
   await page.getByRole("link", { name: "Easy badminton, then chai" }).click();
-  await expect(page.getByText("Mixed levels")).toBeVisible();
+  await expect(page.getByText("Mixed levels · New people are welcome")).toBeVisible();
   await expect(page.getByText("The host hasn’t said yet: how easy it is to get in.")).toBeVisible();
   await page.getByLabel("Add badminton").check();
   await page.getByLabel("Add chai").check();
@@ -87,7 +87,7 @@ test("Rohan finds badminton in HSR, minds the budget, plays and goes again", asy
   await expect(page.getByText("Your place is confirmed.")).toHaveCount(1);
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Stay for chai?" })).toBeVisible();
+  await expect(page.getByText("Stay for chai? After badminton on Sat, 9 Jan, 6:15–7 pm. It adds about ₹80.")).toBeVisible();
   await expectSound(page);
   await shot(page, "rohan-home-upcoming");
 
@@ -95,7 +95,7 @@ test("Rohan finds badminton in HSR, minds the budget, plays and goes again", asy
   await page.getByRole("link", { name: "Answer or skip" }).click();
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await page.getByRole("article", { name: "What to do next" }).getByRole("link", { name: "Do this again" }).click();
+  await page.getByRole("link", { name: "Do this again" }).click();
   // The next session of the same game, with nothing booked yet
   await expect(page).toHaveURL(/easy-badminton-2$/);
   await expect(page.getByText("Your place is confirmed.")).toHaveCount(0);
@@ -148,6 +148,7 @@ test("a local host reads what people ask for and publishes a beginner game", asy
   await expect(page.getByText("Choose a public place. Everyone can read this, so never a home address.")).toBeVisible();
   await page.getByLabel("Where to meet").fill("Demo hall, front desk");
   await page.getByLabel("Is it booked?").selectOption("unconfirmed");
+  await page.getByText("Help someone new decide").click();
   await page.getByLabel("Skill level").selectOption("new");
   await page.getByLabel("First-timers").selectOption("yes");
   await page.getByLabel("What to bring").fill("Non-marking shoes");
@@ -252,12 +253,14 @@ test("two interests, a search that differs, and choices that stay", async ({ pag
 
 test("how today feels gets one idea and isn’t kept", async ({ page }) => {
   await page.goto("/home");
-  await expect(page.getByRole("article", { name: "What to do next" })).toContainText("One that could suit you");
+  await expect(page.getByRole("heading", { name: "A good next step" })).toBeVisible();
+  await expect(page.getByText("HSR Layout · ₹150 · two places left.", { exact: false })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/You went|How was/);
   await page.getByRole("button", { name: "Some quiet time" }).click();
-  await expect(page.getByText(/on your own\./).last()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Saturday badminton for beginners" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Filter coffee at the counter" })).toBeVisible();
   // Not the place that’s suggested further up already
-  await expect(page.getByRole("heading", { name: "One lap of the lake" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "One lap of the lake" })).toHaveCount(0);
   await expectSound(page);
   await shot(page, "guest-home");
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/quiet|mood/);

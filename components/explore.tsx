@@ -79,20 +79,20 @@ export function Explore() {
         <SelectField label="Area" value={preferences.locality ?? ""} options={LOCALITIES} empty="Anywhere" onChange={(value) => change({ locality: value || null })} />
         <SelectField label="Company" value={preferences.company} options={COMPANY} onChange={(value) => change({ company: value || "any" })} />
         <SelectField label="Budget each time" value={preferences.budget} options={BUDGETS} onChange={(value) => change({ budget: value || "any" })} />
-        <SelectField label="When you’re free" value={preferences.availability} options={AVAILABILITY} onChange={(value) => change({ availability: value || "any" })} />
       </form>
+      <details className="more-choices">
+        <summary>{preferences.availability === "any" ? "Add when you’re free" : `Free ${AVAILABILITY[preferences.availability].toLowerCase()}`}</summary>
+        <div className="field-row">
+          <SelectField label="When you’re free" value={preferences.availability} options={AVAILABILITY} onChange={(value) => change({ availability: value || "any" })} />
+        </div>
+      </details>
       {interests.includes("food") ? (
         <details className="more-choices">
           <summary>{preferences.food.mode || preferences.food.cuisines.length || preferences.food.diets.length ? "Change what kind of food" : "Say what kind of food"}</summary>
           <FoodFields value={preferences.food} onChange={(food) => change({ food })} />
         </details>
       ) : null}
-      <div className="results-line">
-        <p className="muted" role="status">{found ? `${found === 1 ? "1 suggestion" : `${found} suggestions`}: ${countText(view, results)}.` : `Nothing matches all of that${places ? ` in ${places}` : ""} yet.`}</p>
-        {usual || isBlank(preferences) ? null : (
-          <button type="button" className="button button-quiet" onClick={() => actions.run({ type: "set-preferences", preferences }, { success: "Kept. Home will use these from now on." })}>Keep these as my usual choices</button>
-        )}
-      </div>
+      <p className="muted" role="status">{found ? `${found === 1 ? "1 suggestion" : `${found} suggestions`}: ${countText(view, results)}.` : `Nothing matches all of that${places ? ` in ${places}` : ""} yet.`}</p>
 
       {found === 0 ? <Nothing state={view} preferences={preferences} alone={alone.length > 0} onChange={change} /> : null}
 
@@ -149,6 +149,7 @@ export function Explore() {
           <ul className="simple-list">{routes.map(({ href, text, link }) => <li key={href}><p>{text} <Link href={href}>{link}</Link></p></li>)}</ul>
         </section>
       ) : null}
+      {usual || isBlank(preferences) ? null : <button type="button" className="button button-quiet keep" onClick={() => actions.run({ type: "set-preferences", preferences }, { success: "Kept. Home will use these from now on." })}>Keep these as my usual choices</button>}
       <SuggestTime preferences={preferences} />
     </div>
   );
@@ -214,6 +215,7 @@ function SuggestTime({ preferences }: { preferences: Preferences }) {
           <SelectField label="I’d like" value={interest ?? ""} options={INTERESTS} empty={interest ? undefined : "Choose an activity"} onChange={(value) => set("interest", value)} />
           <SelectField label="Around" value={locality ?? ""} options={LOCALITIES} empty={locality ? undefined : "Choose an area"} onChange={(value) => set("locality", value)} />
           <SelectField label="On" value={slot ?? ""} options={SLOTS} onChange={(value) => set("slot", value)} />
+          {sent ? <p className="sent">You’ve told hosts about this one.</p> : <button className="button button-outline" type="submit">Tell hosts</button>}
         </div>
         {differs ? (
           <p>
@@ -223,7 +225,6 @@ function SuggestTime({ preferences }: { preferences: Preferences }) {
         ) : null}
         {missing && !complete ? <p className="field-error" role="alert">Choose {[interest ? "" : "an activity", locality ? "" : "an area"].filter(Boolean).join(" and ")} first.</p> : null}
         {complete ? <p>{sent ? "You’ve asked for" : "You’re asking for"} {demandSummary(complete)}.</p> : null}
-        {sent ? <p className="sent">You’ve told hosts about this one.</p> : <button className="button button-outline" type="submit">Tell hosts</button>}
       </form>
     </section>
   );

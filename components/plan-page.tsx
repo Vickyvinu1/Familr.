@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { levelText, LEVELS } from "@/lib/domain/details";
 import { DIETS, foodFacts, tagsOf, type Diet } from "@/lib/domain/food";
 import { CHECK_HOURS, dayStatus, dayText, nextOpenDay, openDays } from "@/lib/domain/opening";
@@ -54,6 +54,10 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
   const going = plan.stages.some((stage) => ["confirmed", "attended"].includes(state.stages[stage.id] ?? ""));
   const mine = plan.hostId === "you";
   const talk = openThreads(state).some(({ key }) => key === `plan-${plan.id}`);
+  const facts = hostFacts(plan);
+  const gaps = [...facts.flatMap(({ value, gap }) => (value ? [] : [gap])), ...(plan.stages.some(({ venueStatus }) => venueStatus) ? [] : ["if the venue is booked"])];
+  // What decides it for most people, before the button
+  const glance = facts.flatMap(({ name, value }) => (value && !["Bring", "Look for", "Getting in"].includes(name) ? [value] : [])).join(" · ");
   return (
     <article className="page detail">
       <Scene className="detail-art" name={sceneFor(plan)} sizes="(min-width: 1024px) 46rem, 100vw" priority />
@@ -63,6 +67,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
         <p className="muted">
           {KIND[plan.format]} hosted by {mine ? "you" : hostName(state, plan)}, {LOCALITIES[plan.locality]}
         </p>
+        {glance ? <p>{glance}</p> : null}
         {plan.circleId ? <p className="muted">Only your circle can see this.</p> : null}
         {mine ? null : <SaveButton id={plan.id} />}
       </header>
@@ -88,10 +93,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
             </section>
           )
         ) : (
-          <>
-            <AtAGlance plan={plan} />
-            <StageChoices plan={plan} />
-          </>
+          <StageChoices plan={plan} />
         )}
         {talk && !plan.cancelled ? <Link className="button button-outline" href={`/talk/plan-${plan.id}`}>Talk to the group</Link> : null}
         {mine && !past ? (
@@ -113,9 +115,11 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
             <h2>Before you go</h2>
             <dl className="facts">
               {goodForLine(plan) ? <><dt>Good for</dt><dd>{plan.goodFor}</dd></> : null}
+              {facts.map(({ name, value }) => (value ? <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment> : null))}
               <dt>Your host</dt><dd>{mine ? "You" : `${hostName(state, plan)}. familr doesn’t check who hosts are, so meet in public.`}</dd>
               <dt>Changing your mind</dt><dd>{plan.cancellation}</dd>
             </dl>
+            {gaps.length ? <p className="hint">The host hasn’t said yet: {new Intl.ListFormat("en-IN").format(gaps)}.</p> : null}
           </section>
         )}
         <section>
@@ -128,27 +132,18 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
   );
 }
 
-/** What a first-timer needs to decide, above the button. A gap is said once, not filled in. */
-function AtAGlance({ plan }: { plan: Plan }) {
+/** What a first-timer needs to know. A gap is said once, not filled in. */
+function hostFacts(plan: Plan): Array<{ name: string; value?: string; gap: string }> {
   const { details = {} } = plan;
   const levels = LEVELS[plan.interest];
-  const facts: Array<[string, string | undefined]> = [
-    ...(levels ? [[levels.label, levelText(plan.interest, details)] as [string, string | undefined]] : []),
-    ["First time?", details.firstTimers === undefined ? undefined : details.firstTimers ? "New people are welcome" : "Better if you’ve done this before"],
-    ["Bring", plan.bring || undefined],
-    ["Look for", details.landmark],
-    ["Getting in", details.access],
-    ...(plan.interest === "food" ? [["Food", foodFacts(plan).join(". ") || undefined] as [string, string | undefined]] : []),
+  return [
+    { name: "Bring", value: plan.bring || undefined, gap: "what to bring" },
+    ...(levels ? [{ name: levels.label, value: levelText(plan.interest, details) || undefined, gap: levels.label.toLowerCase() }] : []),
+    { name: "First time?", value: details.firstTimers === undefined ? undefined : details.firstTimers ? "New people are welcome" : "Better if you’ve done this before", gap: "if it suits a first time" },
+    ...(plan.interest === "food" ? [{ name: "Food", value: foodFacts(plan).join(". ") || undefined, gap: "what cuisine it is" }] : []),
+    { name: "Look for", value: details.landmark, gap: "a landmark" },
+    { name: "Getting in", value: details.access, gap: "how easy it is to get in" },
   ];
-  const unknown = facts.flatMap(([name, value]) => (value ? [] : [{ Bring: "what to bring", "Look for": "a landmark", "Getting in": "how easy it is to get in", "First time?": "if it suits a first time", Food: "what cuisine it is" }[name] ?? name.toLowerCase()]));
-  return (
-    <section className="glance">
-      <h2>At a glance</h2>
-      <dl>{facts.map(([name, value]) => (value ? <div key={name}><dt>{name}</dt><dd>{value}</dd></div> : null))}</dl>
-      {unknown.length ? <p className="muted">The host hasn’t said yet: {new Intl.ListFormat("en-IN").format(unknown)}.</p> : null}
-      <p className="muted">{plan.cancellation}</p>
-    </section>
-  );
 }
 
 function People({ plan, going }: { plan: Plan; going: boolean }) {

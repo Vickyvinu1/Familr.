@@ -203,18 +203,20 @@ function ForFirstTimers({ interest, value, error, onChange }: { interest: PlanFo
   const levels = LEVELS[interest];
   const text = (name: "bring" | "landmark" | "access") => ({ path: name, error, value: value[name], maxLength: 120, onValue: (next: string) => onChange({ ...value, [name]: next }) });
   return (
-    <fieldset className="stage-fields">
-      <legend>Help someone new decide</legend>
-      <p className="hint">All optional. Whatever you leave out shows as “not said yet”.</p>
-      <div className="field-row">
-        {levels ? <SelectField label={levels.label} value={levels.options[value.level] ? value.level : ""} options={levels.options} empty="Not said yet" onChange={(level) => onChange({ ...value, level })} /> : null}
-        {interest === "food" ? <SelectField label="Cuisine" value={value.cuisine} options={CUISINES} empty="Not said yet" onChange={(cuisine) => onChange({ ...value, cuisine })} /> : null}
-        <SelectField label="First-timers" value={value.firstTimers} options={FIRST_TIMERS} empty="Not said yet" onChange={(firstTimers) => onChange({ ...value, firstTimers })} />
+    <details className="more-choices" open={["bring", "landmark", "access"].includes(error?.field ?? "") || undefined}>
+      <summary>Help someone new decide</summary>
+      <div className="stack">
+        <p className="hint">All optional. Whatever you leave out shows as “not said yet”.</p>
+        <div className="field-row">
+          {levels ? <SelectField label={levels.label} value={levels.options[value.level] ? value.level : ""} options={levels.options} empty="Not said yet" onChange={(level) => onChange({ ...value, level })} /> : null}
+          {interest === "food" ? <SelectField label="Cuisine" value={value.cuisine} options={CUISINES} empty="Not said yet" onChange={(cuisine) => onChange({ ...value, cuisine })} /> : null}
+          <SelectField label="First-timers" value={value.firstTimers} options={FIRST_TIMERS} empty="Not said yet" onChange={(firstTimers) => onChange({ ...value, firstTimers })} />
+        </div>
+        <TextField label="What to bring" {...text("bring")} placeholder={interest === "badminton" ? "Non-marking shoes. I have two spare rackets…" : "Water and comfortable shoes…"} />
+        <TextField label="How to find you" {...text("landmark")} placeholder="By the notice board, in a green cap…" hint="A public landmark, never a home address." />
+        <TextField label="Getting in" {...text("access")} placeholder="Ground floor, one small step…" hint="Steps, lifts, washrooms, noise." />
       </div>
-      <TextField label="What to bring" {...text("bring")} placeholder={interest === "badminton" ? "Non-marking shoes. I have two spare rackets…" : "Water and comfortable shoes…"} />
-      <TextField label="How to find you" {...text("landmark")} placeholder="By the notice board, in a green cap…" hint="A public landmark, never a home address." />
-      <TextField label="Getting in" {...text("access")} placeholder="Ground floor, one small step…" hint="Steps, lifts, washrooms, noise." />
-    </fieldset>
+    </details>
   );
 }
 

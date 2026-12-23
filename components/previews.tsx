@@ -3,11 +3,12 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
 import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import Link from "next/link";
-import { factLine, formatRupees, goodForLine, lookingFor } from "@/lib/domain/fit";
+import { formatRupees, goodForLine, lookingFor } from "@/lib/domain/fit";
 import { hasFoodChoice, foodFit, unknownFood } from "@/lib/domain/food";
 import { openDays } from "@/lib/domain/opening";
+import { seatsLeft } from "@/lib/domain/selectors";
 import { formatRange, formatShortDate } from "@/lib/domain/time";
-import type { Cost, Outing, Plan } from "@/lib/domain/types";
+import { LOCALITIES, type Cost, type Outing, type Plan } from "@/lib/domain/types";
 import { sceneFor } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { Scene } from "./scene";
@@ -22,8 +23,6 @@ export function placesText(left: number): string {
   if (left === 0) return "Full, waitlist open";
   return left === 1 ? "1 place left" : `${left} places left`;
 }
-
-const HOW: Record<Cost["kind"], string> = { free: "", share: "Shared cost", venue: "Paid there", price: "Price set by the creator" };
 
 /** What we don’t know about the food, when someone asked for something particular. Otherwise who it’s good for, in the host’s words. */
 function Note({ item }: { item: Plan | Outing }) {
@@ -45,11 +44,11 @@ export function PlanPreview({ plan }: { plan: Plan }) {
       <div className="preview-body">
         {mine ? <p className="going" data-status={mine.status}><mine.Icon size={20} weight="fill" aria-hidden="true" />{mine.text}</p> : null}
         <h3><Link href={`/plans/${plan.id}`}>{plan.title}</Link></h3>
-        <p>{formatShortDate(first.date)}, {formatRange(first.start, first.end)}</p>
-        <p className="fact-line">{factLine(state, plan)}</p>
+        <p>{formatShortDate(first.date)}, {formatRange(first.start, first.end)}<br />{LOCALITIES[plan.locality]}</p>
         <p className="muted">
-          {[HOW[first.cost.kind], rest.length ? `optional ${rest[0]!.title.toLowerCase()} after` : ""].filter(Boolean).join(", ").replace(/^o/, "O")}
-          {plan.circleId ? <><br />Only your circle can see this</> : null}
+          {plan.format === "paid" ? "Paid experience, " : ""}{costText(first.cost)}<br />{plan.circleId ? <>Only your circle can see this<br /></> : null}
+          {mine ? null : placesText(seatsLeft(state, first))}
+          {rest.length ? `${mine ? "" : ", "}optional ${rest[0]!.title.toLowerCase()} after` : ""}
         </p>
         <Note item={plan} />
       </div>
@@ -58,14 +57,13 @@ export function PlanPreview({ plan }: { plan: Plan }) {
 }
 
 export function OutingPreview({ outing }: { outing: Outing }) {
-  const { state } = useFamilr();
   return (
     <li className="preview">
       <Scene className="preview-art" name={sceneFor(outing)} />
       <div className="preview-body">
         <h3><Link href={`/plans/${outing.id}`}>{outing.title}</Link></h3>
-        <p>{openDays(outing)}<br />Best {formatRange(outing.bestFrom, outing.bestTo)}, {outing.minutes}&nbsp;minutes</p>
-        <p className="fact-line">{factLine(state, outing)}</p>
+        <p>{openDays(outing)}, best {formatRange(outing.bestFrom, outing.bestTo)}<br />{LOCALITIES[outing.locality]}</p>
+        <p className="muted">{costText(outing.cost)}<br />On your own, {outing.minutes}&nbsp;minutes</p>
         <Note item={outing} />
       </div>
     </li>

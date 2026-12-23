@@ -99,7 +99,7 @@ test("the keyboard alone is enough to join", async ({ page }) => {
 
 test("a shared link’s filters carry over to the plan", async ({ page }) => {
   await page.goto("/explore?area=jayanagar&budget=200");
-  await expect(page.getByText("Jayanagar · about ₹180 · three places left")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "3 places left" }).getByText("Jayanagar", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "A slow Sunday dosa" }).click();
   await expect(page.getByText("₹180 is within your budget.")).toBeVisible();
 });

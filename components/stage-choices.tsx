@@ -116,7 +116,7 @@ function StageRow({ stage, plan, children }: { stage: Stage; plan: Plan; childre
     <li className="stage">
       <h3>{stage.title}</h3>
       <p>{formatShortDate(stage.date)}, {formatRange(stage.start, stage.end)} ({minutesBetween(stage.start, stage.end)}&nbsp;minutes)<br />{stage.venue}</p>
-      <p className="muted">{stage.venueStatus ? `${VENUE_STATUS[stage.venueStatus]}` : "The host hasn’t said if the venue is booked"}<br />{costText(stage.cost)}<br />Up to {stage.capacity} people{status === "confirmed" ? "" : <><br />{placesText(seatsLeft(state, stage))}</>}</p>
+      <p className="muted">{costText(stage.cost)}{stage.venueStatus ? <><br />{VENUE_STATUS[stage.venueStatus]}</> : null}<br />Up to {stage.capacity} people{status === "confirmed" ? "" : <><br />{placesText(seatsLeft(state, stage))}</>}</p>
       <StageStatus stage={stage} plan={plan} />
       {children}
     </li>
