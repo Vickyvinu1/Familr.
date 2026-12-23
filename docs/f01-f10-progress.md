@@ -1,8 +1,8 @@
 # F01–F10 progress
 
-Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Not merged, and not on the live site. A private staging site runs this branch.
+Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Merged and live since 23 December 2026. A private staging site runs the same features.
 
-**In short:** all ten are implemented and pass locally. On staging, what a visitor can do is checked and what needs an account isn’t yet (see Staging). Public rollout is blocked by the plan’s own rule on sample bookings, and by new-member sign-up, which nobody has tried on the hosted version.
+**In short:** all ten are live, with every element of the earlier screens kept. Signed-out screens were checked against the live database. Joining a plan on a hosted version hasn’t been tried.
 
 ## Status
 
@@ -15,7 +15,7 @@ Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`,
 | F05 Onboarding | Yes | Yes | Checked signed out | Try it with newcomers |
 | F06 Home | Yes | Yes | Checked signed out | None |
 | F07 Plan details | Yes | Yes | Checked signed out | Ask hosts of older plans to fill gaps |
-| F08 Sign-in and joining | Yes | Yes | **New-member email and this code not verified** | Sign up on staging with an authorised new address |
+| F08 Sign-in and joining | Yes | Yes | New-member sign-up worked. **Joining not tried** | Join and cancel a plan on the live version |
 | F09 Measuring | Yes, switched off | Yes | Inactive | Approve retention and consent wording, then switch on |
 | F10 Food | Yes | Yes | Checked signed out | Record diets, and the missing cuisines, for the real places |
 
@@ -67,10 +67,10 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 
 Set up on 23 December 2026, on free plans, separate from the live version.
 
-- **Site:** Vercel project `familr-staging`, deployed from `a8bbbcf`, at `familr-staging-tru-light.vercel.app`. Vercel sign-in is set to cover every address. It doesn’t update by itself.
+- **Site:** Vercel project `familr-staging`, deployed from `bef9b51`, at `familr-staging-tru-light.vercel.app`. Vercel sign-in is set to cover every address. It doesn’t update by itself.
 - **Database:** Supabase project `familr-staging`. Vinayak ran `fill-staging.sql` (in the project files) on 23 December 2026: 13 updates, 18 made-up people and their plans.
 - **Checked on staging, signed out, at 360 and 1440 wide:** every main screen opens with no errors. F02 HSR search, F03 closed Monday, F05 choices, F06 Home and its mood buttons, F07 ₹230 warning and F10 food choices behave as they do locally. Visitors read 17 plans and 8 places, and are refused profiles, bookings, demand, visits and saved items. Supabase’s security check found no errors.
-- **Not checked on staging:** anything that needs an account, so joining, “Tell hosts”, publishing and the new-member email.
+- **Not checked on staging:** anything that needs an account, so joining, “Tell hosts” and publishing. New-member sign-up did work.
 - **Email:** Vinayak set the site and redirect addresses, the sender and both templates on 23 December 2026. No email has been sent from there yet.
 
 ## Going live
@@ -82,8 +82,10 @@ Vinayak asked on 23 December 2026 to add the staging features to the live versio
 - **What gave way:** plans in other areas are shown under their own heading straight away, and can be put away, where F02 asked for them only on request. Cards explain the fit in the earlier words rather than F02’s fact line.
 - **Sign-up:** the first new-member email on the hosted service worked on staging on 23 December 2026: asked for, confirmed by code and registered. Joining a plan there hasn’t been tried.
 - **Database:** `update-live.sql` in the project files holds the five migrations with a check that every existing record is unchanged. `undo-update-live.sql` takes them out again. Both were tested on a copy with the live version’s structure.
+- **Released on 23 December 2026:** Vinayak ran `update-live.sql` once, and a second run was refused. Afterwards the live database had 19 people, 36 plans (all made up) and 132 bookings, with `demo_plans_open` on and `measurement` off. `familr-live` was then deployed from `c2f9acb` (`dpl_2uDH4tr4y9ZF5GmzRHtDPvGbsJsC`). To go back, use `dpl_ns952YwhY9EUcJ9UJFaZhGFdkpdy`.
+- **Checked after release:** the start page on the site itself, and 13 screens of the same code against the live database, signed out, at 360 and 1440 wide, with no errors. Signed-in screens on the live site weren’t checked.
 
-## Release steps, when authorised
+## Release steps, for next time
 
 1. Back up the database. Run `supabase/reports/inventory.sql`, which only reads.
 2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The version this work started from, `d911623`, works on the new database. The build online, `478b245`, differs from it only in docs, made-up data and tests, so its app code is the one tested. The new app reads columns the old one doesn’t have, so it can’t go first.
@@ -95,10 +97,10 @@ Vinayak asked on 23 December 2026 to add the staging features to the live versio
 
 ## Unresolved
 
-- **Blocks public rollout:** the live version is public and shows made-up people and plans without a label. Vinayak chose to leave them. The switch hides plans only. Communities, posts and buddies need `remove.sql`.
-- **Blocks public rollout:** the confirmation email for a brand-new member is untested on the hosted version, and so is this branch’s code. Sign-in for an existing member works there: Vinayak used an emailed code on 23 December 2026, before this work.
+- The live version is public and shows made-up people and plans without a label. Vinayak chose to leave them. The switch hides plans only. Communities, posts and buddies need `remove.sql`.
+- Joining a plan hasn’t been tried on a hosted version.
 - Real places have a recorded cuisine only for three, and no recorded diet, so a strict diet on the live version finds only places to check first.
 - Hours come from listed sources and nobody has called the venues.
 - Not tested: a real phone, a person using a screen reader, or many people at once.
 - Measuring is inactive, so there is no baseline and no growth target.
-- The demo and live versions online are older than this branch.
+- The demo online is older than this version.
