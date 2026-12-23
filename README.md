@@ -4,7 +4,33 @@
 
 A mobile-first web experience helping adults build a sense of belonging in a new city. The Bengaluru pilot focuses on the first 90 days, then on routines and relationships that keep people coming back.
 
-**Status:** Product discovery and brand assets. No app runtime or deployment yet. Open [the standalone brand preview](brand_preview.html) locally in a browser.
+**Status:** First clickable prototype with fictional people, places and plans. No accounts, payments or real bookings. Not deployed yet.
+
+## Run the prototype
+
+Needs Node 22 or later.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+| Check | Command | Needs |
+|---|---|---|
+| Rules and AI safeguards | `npm test` | |
+| Types | `npm run typecheck` | |
+| Whole journey in a browser at 360, 768 and 1440 px, with accessibility checks | `npm run build && npm run test:e2e` | `npx playwright install chromium` once |
+| Database rules, including a race for the last place | `npm run test:db` | Postgres 15 or later |
+
+**Walk through it:** choose badminton, open the Saturday game and join its waitlist. Then open the green bar at the top to free up a place, and later to skip to Monday. Progress stays in your browser. “Start over” clears it.
+
+**AI explanations** are off until `ANTHROPIC_API_KEY` is set (see [.env.example](.env.example)). They cover the demo plans, not plans a visitor creates.
+
+**Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
+
+## Brand
+
+Open [the standalone brand preview](brand_preview.html) locally in a browser.
 
 ![Two friends on a Bengaluru walk](assets/welcome.png)
 
