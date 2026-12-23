@@ -24,6 +24,7 @@ const PARTS: Step["part"][] = ["Find your way", "Join in", "Meet again", "Give s
 
 export function Start({ ai }: { ai: AiMode }) {
   const { state, actions, meta } = useFamilr();
+  const model = useAi(ai);
   if (!meta.ready) return <Loading />;
   const persona = state.practice ? PERSONAS[state.practice] : null;
   const showing = Boolean(state.guide?.on);
@@ -40,8 +41,8 @@ export function Start({ ai }: { ai: AiMode }) {
       ) : showing ? null : (
         <button type="button" className="button" onClick={() => actions.run({ type: "guide", on: true }, { success: "The next step now stays at the top of every page." })}>Guide me as I go</button>
       )}
-      <Practice />
-      <Ask ai={ai} />
+      <Practice needsSignIn={model.needsSignIn} />
+      <Ask model={model} />
     </div>
   );
 }
@@ -73,13 +74,19 @@ function Path() {
   );
 }
 
-function Practice() {
+function Practice({ needsSignIn }: { needsSignIn: boolean }) {
   const { state, actions, meta } = useFamilr();
   const replaces = !meta.live && Boolean(state.member) && !state.practice;
   return (
     <section>
       <h2>{state.practice ? "Practise as someone else" : "Or practise first, with AI members"}</h2>
       <p>Play a newcomer from their first invitation to hosting a plan. AI members write to you, invite you along and answer back. It takes about five minutes.{state.practice ? " Choosing someone starts again from day one." : replaces ? " This replaces what you’ve done in the prototype so far." : ""}</p>
+      {needsSignIn && !state.practice ? (
+        <div className="panel">
+          <p>You’re signed out, so AI members will answer with ready-made replies. Sign in first and AI writes them.</p>
+          <button type="button" className="button button-outline" onClick={actions.signIn}>Sign in for AI replies</button>
+        </div>
+      ) : null}
       <ul className="personas">
         {(Object.keys(PERSONAS) as PersonaId[]).map((id) => {
           const Icon = ICONS[id];
@@ -102,10 +109,11 @@ const HINTS: Record<AiMode, string> = {
   off: "This matches your words to a list of answers. It isn’t AI, and what you write stays on this page.",
   on: "Your question goes to OpenAI, without your name. familr doesn’t keep it. Leave out anything private.",
 };
+const SIGNED_OUT = "You’re signed out, so this matches your words to a list of answers. What you write stays on this page. Members can ask the AI.";
 const FIRST_QUESTIONS = ["What if a plan is full?", "Can I go alone?", "Who can message me?"];
 
-function Ask({ ai }: { ai: AiMode }) {
-  const model = useAi(ai);
+function Ask({ model }: { model: ReturnType<typeof useAi> }) {
+  const { state, actions } = useFamilr();
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState("");
   const [help, setHelp] = useState<(Help & { ai: boolean }) | null>(null);
@@ -129,10 +137,11 @@ function Ask({ ai }: { ai: AiMode }) {
     <section id="ask">
       <h2>Ask how something works</h2>
       <form className="stack ask-form" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
-        <WordsField label="Your question" value={question} max={300} rows={2} hint={HINTS[model.mode]} onValue={setQuestion} />
+        <WordsField label="Your question" value={question} max={300} rows={2} hint={model.needsSignIn ? SIGNED_OUT : HINTS[model.mode]} onValue={setQuestion} />
         <div className="actions">
           <button type="submit" className="button" aria-disabled={busy}>{busy ? "Looking…" : "Ask"}</button>
           {asked ? null : FIRST_QUESTIONS.map((each) => <button key={each} type="button" className="button button-outline" onClick={() => void ask(each)}>{each}</button>)}
+          {model.needsSignIn && !state.practice ? <button type="button" className="button button-quiet" onClick={actions.signIn}>Sign in to ask the AI</button> : null}
         </div>
       </form>
       <div className="guide-answer" aria-live="polite" aria-busy={busy}>
