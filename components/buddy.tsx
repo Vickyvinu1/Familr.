@@ -57,7 +57,7 @@ export function Buddy() {
               {openRequests.map((request) => (
                 <li key={request.id}>
                   <h3>{BUDDY_TOPICS[request.topic]}</h3>
-                  <p className="muted">{LOCALITIES[request.locality]}, {SLOTS[request.slot].toLowerCase()}</p>
+                  <p className="muted">{LOCALITIES[request.locality]}, {SLOTS[request.slot]}</p>
                   <p>{request.details}</p>
                   <button type="button" className="button button-outline" onClick={() => actions.run({ type: "buddy-offer", id: request.id }, { success: "Offered. We’ll show you their name if they say yes." })}>Offer to help</button>
                 </li>
@@ -89,7 +89,7 @@ function Asked({ request }: { request: BuddyRequest }) {
   return (
     <li>
       <h3>{BUDDY_TOPICS[request.topic]}</h3>
-      <p className="muted">{LOCALITIES[request.locality]}, {SLOTS[request.slot].toLowerCase()}</p>
+      <p className="muted">{LOCALITIES[request.locality]}, {SLOTS[request.slot]}</p>
       <p>{request.details}</p>
       <p className={status === "offered" ? "status status-offer" : "status"}>{person && status === "offered" ? `${person.name} has offered to help.` : person && status === "matched" ? `${person.name} is your buddy for this.` : WHERE[status]}</p>
       {person && status === "offered" ? (

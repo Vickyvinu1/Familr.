@@ -1,0 +1,180 @@
+import { expect, test, type Page } from "@playwright/test";
+import { demo, expectSound, register } from "./helpers";
+
+/** Links inside details etc. are checked by role, so this only moves and waits */
+async function open(page: Page, path: string, heading: string | RegExp) {
+  await page.goto(path);
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+}
+const look = async (page: Page, name: string) => {
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png`, fullPage: true });
+};
+
+test("asking a community, and thanking the person who helped", async ({ page }) => {
+  await open(page, "/community", "Ask, share, or help someone out");
+  await expectSound(page);
+  await look(page, "communities");
+  await page.getByRole("link", { name: "New to Bengaluru" }).click();
+  await expect(page.getByText("I’ve turned down two invitations")).toBeVisible();
+  await page.getByRole("button", { name: "Join this community" }).click();
+  await register(page);
+  await page.getByLabel("Your post").fill("Where do people buy a bus pass?");
+  await page.getByLabel("Post without my name").check();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Question from you, without your name" })).toBeVisible();
+  await expectSound(page);
+  await look(page, "community");
+  await demo(page, /^Skip to/);
+  await page.getByRole("button", { name: "This helped" }).click();
+  await expect(page.getByText("You found this helpful")).toBeVisible();
+
+  await page.getByText("Something wrong?").last().click();
+  await page.getByText("Report this post").last().click();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Nobody you’ve reported is told it was you.")).toBeVisible();
+  await expectSound(page);
+});
+
+test("a City Buddy needs two yeses, then the request closes", async ({ page }) => {
+  await open(page, "/buddy", "A hand with one practical thing");
+  await page.getByLabel("In a sentence or two").fill("Finding a fruit market I can walk to.");
+  await page.getByRole("button", { name: "Ask for a buddy" }).click();
+  await register(page);
+  await expect(page.getByText("Looking for someone who can help.")).toBeVisible();
+  await demo(page, /^Skip to/);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Imran has offered to help you" }).click();
+  await expectSound(page);
+  await look(page, "buddy");
+  await page.getByRole("button", { name: "Yes, please" }).click();
+  await page.getByRole("link", { name: "Talk to Imran" }).click();
+  await expect(page.getByText("Happy to help with this.")).toBeVisible();
+  await page.getByLabel("Your message").fill("Wednesday evening?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Wednesday evening?")).toBeVisible();
+  await expect(page.getByLabel("Your message")).toHaveValue("");
+  await expectSound(page);
+  await look(page, "talk");
+  await page.goBack();
+  await page.getByRole("button", { name: "It’s sorted" }).click();
+  await expect(page.getByText("Sorted.", { exact: true })).toBeVisible();
+});
+
+test("a solo week, from idea to journey and credits", async ({ page }) => {
+  await open(page, "/home", /What do you feel like/);
+  await page.goto("/explore?with=alone&area=whitefield");
+  await page.getByRole("link", { name: "The shaded avenue walk" }).click();
+  await page.getByRole("button", { name: "I went today" }).click();
+  await register(page);
+  await page.getByText("Pick a day for it").click();
+  await page.getByRole("button", { name: "Add to my week" }).click();
+  await expect(page.getByText(/^On your week for/)).toBeVisible();
+  await expectSound(page);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A few ideas for your week" })).toBeVisible();
+  await expectSound(page);
+  await look(page, "home");
+
+  await page.getByRole("link", { name: "Asha, my journey" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "You’ve made a start" })).toBeVisible();
+  await expect(page.getByText("5 experience points.")).toBeVisible();
+  await page.getByRole("button", { name: "Try “Find a regular place”" }).click();
+  await expect(page.getByText(/1 of 3 so far/)).toBeVisible();
+  await page.getByLabel("What keeps you going").selectOption("impact");
+  await page.getByLabel("Suggest things for my week on Home").uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Ways to help, whenever you like");
+  await expectSound(page);
+  await look(page, "journey");
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A few ideas for your week" })).toHaveCount(0);
+
+  await open(page, "/rewards", /Credits come from/);
+  await page.getByRole("button", { name: "Use Pay It Forward" }).first().click();
+  await expect(page.getByText(/^DEMO/)).toBeVisible();
+  await expectSound(page);
+  await look(page, "rewards");
+});
+
+test("after a plan: thanks, feedback and a report each go their own way", async ({ page }) => {
+  await page.goto("/plans/lake-walk-1");
+  await page.getByRole("button", { name: "Join walk" }).click();
+  await register(page);
+  await page.getByRole("link", { name: "Talk to the group" }).click();
+  await expect(page.getByText("Everyone in it can read this.")).toBeVisible();
+  await page.goBack();
+  await demo(page, /^Skip to/);
+  await page.getByText("Thank someone").click();
+  await page.getByLabel("What they did").fill("You waited for me at the gate.");
+  await page.getByRole("button", { name: "Send thanks" }).click();
+  await page.getByText(/^Help .* make it better$/).click();
+  await page.getByLabel("What would have made it better?").fill("A map pin.");
+  await page.getByRole("button", { name: "Send feedback" }).click();
+  await expect(page.getByText("Your feedback is with the host.")).toBeVisible();
+  await page.getByText("Something didn’t feel right?").click();
+  await page.getByText(/^Report /).first().click();
+  await expectSound(page);
+  await look(page, "after");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Nobody you’ve reported is told it was you.")).toBeVisible();
+});
+
+test("a verified creator sets a price and gives places away", async ({ page }) => {
+  await open(page, "/creator", "Teach or host something you’re good at");
+  await expectSound(page);
+  await page.getByLabel("What you’d teach or host").fill("Clay cups");
+  await page.getByLabel("Your experience with it").fill("Six years of evening classes.");
+  await page.getByLabel(/^I’m applying as an individual/).check();
+  await page.getByRole("button", { name: "Send application" }).click();
+  await register(page);
+  await expect(page.getByRole("heading", { name: "We’re looking at your application" })).toBeVisible();
+  await demo(page, /^Skip to/);
+  await page.getByRole("link", { name: "Plan an experience" }).click();
+  await page.getByLabel("Kind of plan").selectOption("paid");
+  await page.getByLabel("Title").fill("Make a clay cup");
+  await page.getByLabel("Where to meet").fill("The demo studio");
+  await page.getByLabel("Your price each, in ₹").fill("600");
+  await page.getByLabel("Repeat it").selectOption("2");
+  await expectSound(page);
+  await look(page, "create");
+  await page.getByRole("button", { name: "Preview plan" }).click();
+  await expect(page.getByText("Repeats every week, 2 times in all.")).toBeVisible();
+  await page.getByRole("button", { name: "Publish plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Make a clay cup" })).toBeVisible();
+  await expect(page.getByText(/^Paid experience hosted by you/)).toBeVisible();
+  await expect(page).toHaveURL(/yours-1$/);
+  await expectSound(page);
+});
+
+test("a price keeps nobody out, and the desk decides", async ({ page }) => {
+  await page.goto("/plans/block-printing-1");
+  await expect(page.getByText("₹900 each, set by the creator").first()).toBeVisible();
+  await page.getByRole("button", { name: "Take a free place" }).click();
+  await register(page);
+  await expect(page.getByText("Your free place is confirmed.")).toBeVisible();
+  await expectSound(page);
+  await look(page, "paid");
+  await demo(page, /^Skip to/);
+  await page.getByRole("complementary", { name: "Prototype controls" }).locator("summary").click();
+  await page.getByRole("link", { name: "Open the safety desk" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Safety desk" })).toBeVisible();
+  await expectSound(page);
+  await look(page, "desk");
+  await page.getByRole("button", { name: "Remove it" }).click();
+  await page.getByRole("button", { name: "Yes, remove it" }).click();
+  await expect(page.getByRole("heading", { name: "Reported post, selling" })).toHaveCount(0);
+});
+
+test("the companion matches plain words to what’s here", async ({ page }) => {
+  await open(page, "/ask", "What do you feel like doing?");
+  await expectSound(page);
+  await page.getByLabel("What you’re after").fill("I want to play badminton with people");
+  await page.getByRole("button", { name: "Suggest something" }).click();
+  await expect(page.getByRole("heading", { name: "You could try" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /badminton/i }).first()).toBeVisible();
+  await expect(page.getByText("Suggested by AI")).toHaveCount(0);
+  await expectSound(page);
+  await look(page, "ask");
+});

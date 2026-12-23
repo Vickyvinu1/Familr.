@@ -151,7 +151,7 @@ function NameStep({ live, continues, onRegister, onCancel }: NameProps) {
       <h2 id="register-title" ref={title} tabIndex={-1}>What should people call you?</h2>
       <p className="muted">
         {continues ? "We’ll finish what you started right after this. " : ""}
-        {live ? "People you join plans with see your first name. If you host, all members do." : "In this prototype your name stays in this browser."}
+        {live ? "People you join plans with see your first name. If you host or post, all members do." : "In this prototype your name stays in this browser."}
       </p>
       <div className="field">
         <label htmlFor="register-name">First name</label>

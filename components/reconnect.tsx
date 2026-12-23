@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { peopleAt } from "@/lib/domain/selectors";
-import type { Plan } from "@/lib/domain/types";
+import type { Person, Plan } from "@/lib/domain/types";
 import { useFamilr } from "./familr-provider";
+import { Block, Report } from "./safety";
 
 const list = new Intl.ListFormat("en-IN");
 
@@ -33,7 +34,7 @@ export function Reconnect({ plan }: { plan: Plan }) {
           {names.length ? <Link className="button" href="/circles">See your connections</Link> : null}
           {again}
         </div>
-        <Concern />
+        <Concern people={people} />
       </section>
     );
   }
@@ -66,17 +67,25 @@ export function Reconnect({ plan }: { plan: Plan }) {
           <button className="button button-quiet" type="button" onClick={() => actions.run({ type: "skip-reconnect", planId: plan.id })}>Skip</button>
         </div>
       </form>
-      <Concern />
+      <Concern people={people} />
     </section>
   );
 }
 
-function Concern() {
-  const { meta } = useFamilr();
+/** Goes to the safety team, never to the people or the host */
+function Concern({ people }: { people: Person[] }) {
   return (
     <details className="concern">
       <summary>Something didn’t feel right?</summary>
-      <p>{meta.live ? "Reporting inside familr isn’t ready yet. If you’re in danger, call 112." : "In the live product this opens a confidential report to the safety team, separate from everything above. This prototype can’t send reports."}</p>
+      <div className="more-body">
+        <p>This is separate from everything above, and nobody here is told.</p>
+        {people.map((person) => (
+          <div key={person.id} className="links">
+            <Report kind="person" id={person.id} label={`Report ${person.name}`} />
+            <Block id={person.id} name={person.name} />
+          </div>
+        ))}
+      </div>
     </details>
   );
 }

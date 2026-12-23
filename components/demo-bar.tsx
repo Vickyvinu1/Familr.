@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { DEMO_END } from "@/lib/demo/catalogue";
 import { findStage } from "@/lib/domain/selectors";
 import { formatDate, nextWeekday } from "@/lib/domain/time";
@@ -45,6 +46,7 @@ export function DemoBar() {
           ) : (
             <p>This is the last day of the demo.</p>
           )}
+          <Link href="/desk">Open the safety desk</Link>
           <button type="button" onClick={actions.reset}>Start over</button>
         </div>
       </details>

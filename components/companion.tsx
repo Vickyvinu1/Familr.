@@ -47,7 +47,7 @@ export function Companion({ aiEnabled }: { aiEnabled: boolean }) {
       <form className="stack" onSubmit={(event) => { event.preventDefault(); void ask(text); }}>
         <WordsField label="What you’re after" value={text} max={500} rows={3} onValue={setText} />
         <div className="actions"><button className="button" type="submit" aria-disabled={busy}>{busy ? "Thinking it through…" : "Suggest something"}</button></div>
-        <p className="hint">{useAi ? "What you write goes to an AI service, without your name. We don’t keep it. Leave out anything private." : "This matches your words to what’s on familr. It isn’t AI, and what you write stays on this page."}</p>
+        <p className="hint">{useAi ? "What you write goes to an AI service, without your name. familr doesn’t keep it. Leave out anything private." : "This matches your words to what’s on familr. It isn’t AI, and what you write stays on this page."}</p>
       </form>
       <section aria-live="polite">
         {answer ? (
