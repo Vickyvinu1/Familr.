@@ -134,6 +134,10 @@ The second step of the same request. “Talk it through” uses OpenAI’s `gpt-
 - **What is sent:** what the member typed, with emails and phone numbers removed, the list of what’s on familr, and the notes they agreed to. No name, location, saved places, recommendations, food choices or connections. A circle’s own plans are left out of the list.
 - **Release order:** `20261223140000_tastes.sql` before the app, for the same reason as above.
 
+## Matching plain words, 23 December 2026
+
+Vinayak typed “games” on “What do you feel like doing?” and saw nothing. Two causes: only “board game” was recognised, and the answer opened below the screen. “Talk it through” now also looks for someone’s own words in titles and descriptions, shows a weekly plan once, and moves to the answer. This part isn’t AI: it’s what people get when the AI is off or not answering.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |

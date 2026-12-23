@@ -73,15 +73,21 @@ export function advise(state: State, text: string): Advice {
 }
 
 function match(state: State, text: string, list: Candidate[]): { reply: string; ids: string[] } {
-  const interests = (Object.keys(WORDS) as Interest[]).filter((interest) => WORDS[interest].test(text));
+  const interests = interestsIn(text);
+  const words = wordsIn(text);
+  /** Their own words in a title or description, for anything the activities above don’t cover */
+  const named = ({ title, summary }: { title: string; summary: string }) => {
+    const [name, about] = [wordsIn(title), wordsIn(summary)];
+    return words.some((word) => name.includes(word)) ? 3 : words.some((word) => about.includes(word)) ? 2 : 0;
+  };
   const locality = (Object.keys(LOCALITIES) as Locality[]).find((key) => text.toLowerCase().includes(LOCALITIES[key].split(" ")[0]!.toLowerCase()));
   const [alone, people, help, today, free] = [ALONE, PEOPLE, HELP, TODAY, FREE].map((pattern) => pattern.test(text));
   if (help && interests.length === 0) {
     const community = state.social.communities.find(({ interest }) => interest === null);
     return { reply: "For something practical, one volunteer or a quick question usually works best.", ids: ["buddy", ...(community ? [`community-${community.id}`] : [])] };
   }
-  const score = (item: { interest: Interest; locality: Locality }, value: Cost) =>
-    (interests.includes(item.interest) ? 4 : 0) + (locality === item.locality ? 2 : 0) + (free ? (value.kind === "free" ? 2 : -2) : 0);
+  const score = (item: { interest: Interest; locality: Locality; title: string; summary: string }, value: Cost) =>
+    named(item) + (interests.includes(item.interest) ? 4 : 0) + (locality === item.locality ? 2 : 0) + (free ? (value.kind === "free" ? 2 : -2) : 0);
   const known = new Set(list.map(({ id }) => id));
   const found = [
     ...(alone && !people ? [] : allPlans(state)).map((plan) => ({ id: `plan-${plan.id}`, title: plan.title, score: score(plan, plan.stages[0].cost) + (people ? 3 : 0) + (today && plan.stages[0].date !== state.today ? -5 : 0) })),
