@@ -60,6 +60,8 @@ The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is i
 
 **Live preview:** the Vercel project `familr-live`, behind Vercel sign-in like the demo. It is deployed from a chosen commit and does not update by itself. As a signed-out visitor, the hosted database returns the places to go alone and refuses profiles, places, saved items and visits.
 
+**Sample data (23 December 2026):** Vinayak asked for fictional people and activity, because the live version is still a test environment. `supabase/samples/add.sql` adds 14 people named “(sample)”, with plans, City Buddies, circles, posts, rewards and safety cases. They use `.example` addresses and are banned from signing in, so no email is sent and nobody can use those accounts. Members who already exist also get a place in one finished sample plan and a buddy offer, so they can try what comes next. Dates count from the day it runs: when the plans have passed, run `remove.sql` and then `add.sql` again. **Run `supabase/samples/remove.sql` before any real newcomer joins.** It also clears the points, credits and rewards that came from samples.
+
 **Before real users:** a custom email sender, at least one person on the safety team (added by hand to `private.staff`), a way to check buddies and creators, partners for the benefits list, a visit to each place, age checks beyond a tick box, and data retention. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
 
 ## Suggested first build and acceptance tests
