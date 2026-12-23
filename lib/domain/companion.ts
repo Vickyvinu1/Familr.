@@ -29,7 +29,7 @@ export function candidates(state: State): Candidate[] {
     })),
     ...state.outings.map((outing) => ({
       id: `outing-${outing.id}`, href: `/plans/${outing.id}`, title: outing.title,
-      facts: `Alone, any day. ${INTERESTS[outing.interest]}, ${LOCALITIES[outing.locality]}, best ${formatRange(outing.bestFrom, outing.bestTo)}, ${cost(outing.cost)}. ${outing.summary}`,
+      facts: `Alone, any day. ${INTERESTS[outing.interest]}, ${LOCALITIES[outing.locality]}, best ${formatRange(outing.bestFrom, outing.bestTo)}, ${cost(outing.cost)}${outing.place ? `, open ${outing.place.hours}` : ""}. ${outing.summary}`,
     })),
     ...state.social.communities.map((community) => ({ id: `community-${community.id}`, href: `/community/${community.id}`, title: community.name, facts: `A community to ask in. ${community.about}` })),
     { id: "buddy", href: "/buddy", title: "Ask for a City Buddy", facts: "A volunteer who helps with one practical thing, for free." },

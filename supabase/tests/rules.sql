@@ -167,7 +167,8 @@ reset role;
 insert into public.outings (id, title, summary, interest, locality, best_from, best_to, minutes, cost_kind, good_for, tip)
 values ('demo-lap', 'Demo lap', 'Flat', 'walks', 'hsr', '06:30', '08:30', 45, 'free', 'Anyone', 'Go twice');
 select test.act_as(null);
-select test.is((select count(*) from public.outings), 1::bigint, 'guests see outings');
+select test.is((select count(*) from public.outings where id = 'demo-lap'), 1::bigint, 'guests see outings');
+select test.is((select count(*) from public.outings where id <> 'demo-lap' and (checked_on is null or source_url = '' or hours = '' or address = '')), 0::bigint, 'every real place says where its facts came from');
 select test.act_as('asha');
 select test.fails($$delete from public.outings$$, 'permission denied', 'only the team changes outings');
 insert into public.visits (member_id, outing_id) values (test.id('asha'), 'demo-lap');

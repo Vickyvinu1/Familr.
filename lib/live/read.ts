@@ -30,6 +30,7 @@ type PlaceRow = {
 type OutingRow = CostRow & {
   id: string; title: string; summary: string; interest: Interest; locality: Locality; scene: OutingScene | null;
   best_from: string; best_to: string; minutes: number; good_for: string; tip: string;
+  address: string; hours: string; closed_on: number | null; source_name: string; source_url: string; checked_on: string | null;
 };
 type ReconnectionRow = {
   plan_id: number; skipped: boolean; person_id: string | null; first_name: string | null;
@@ -189,6 +190,7 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       ...(row.scene ? { scene: row.scene } : {}),
       bestFrom: row.best_from.slice(0, 5), bestTo: row.best_to.slice(0, 5), minutes: row.minutes,
       cost: toCost(row), goodFor: row.good_for, tip: row.tip,
+      ...(row.checked_on ? { place: { address: row.address, hours: row.hours, closedOn: row.closed_on, source: { name: row.source_name, url: row.source_url }, checkedOn: row.checked_on } } : {}),
     })),
     people,
     // These totals already include the member’s own requests

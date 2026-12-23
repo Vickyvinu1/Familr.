@@ -70,7 +70,7 @@ test("two people meet: publish, join, wait, offer, meet again, circle", async ({
 
 test("the link in the email finishes signing in, in the first tab too", async ({ context, page }) => {
   const email = address("Nila");
-  await page.goto("/plans/tree-walk");
+  await page.goto("/plans/sheelavanthakere");
   await page.getByRole("button", { name: "I went today" }).click();
   await askForEmail(page, email);
   const second = await context.newPage();
@@ -135,7 +135,7 @@ test("a lost connection says so and recovers", async ({ page }) => {
   await expectSound(page);
   await page.unroute("**/rest/v1/**");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("link", { name: "One lap of the lake" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "A lap of Agara Lake" })).toBeVisible();
   await expect(page.getByText("Prototype with fictional people")).toHaveCount(0);
 });
 

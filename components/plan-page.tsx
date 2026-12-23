@@ -162,9 +162,11 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
             <dt>Best time</dt><dd>{formatRange(outing.bestFrom, outing.bestTo)}</dd>
             <dt>Takes about</dt><dd>{outing.minutes}&nbsp;minutes</dd>
             <dt>Cost</dt><dd>{costText(outing.cost)}</dd>
+            {outing.place ? <><dt>Open</dt><dd>{outing.place.hours}</dd><dt>Address</dt><dd>{outing.place.address}</dd></> : null}
             <dt>Area</dt><dd>{LOCALITIES[outing.locality]}</dd>
             <dt>Good to know</dt><dd>{outing.tip}</dd>
           </dl>
+          {outing.place ? <p className="hint">Details from <a href={outing.place.source.url} target="_blank" rel="noreferrer">{outing.place.source.name}</a>, checked online on {formatShortDate(outing.place.checkedOn)}. We haven’t visited yet, and hours change, so check before you set out.</p> : null}
         </section>
       </div>
     </article>

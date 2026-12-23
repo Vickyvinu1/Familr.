@@ -100,6 +100,17 @@ export type Outing = {
   cost: Cost;
   goodFor: string;
   tip: string;
+  /** Somewhere real. The demo’s places are made up, so they have none. */
+  place?: Place;
+};
+
+export type Place = {
+  address: string;
+  hours: string;
+  /** Weekday it’s closed, 0 for Sunday */
+  closedOn: number | null;
+  source: { name: string; url: string };
+  checkedOn: string;
 };
 
 export type Person = { id: string; name: string; note: string };

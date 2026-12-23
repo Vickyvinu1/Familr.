@@ -9,6 +9,7 @@ export type Suggestion = ({ plan: Plan; outing?: undefined } | { outing: Outing;
 
 const DAYS = 7;
 const QUIET_DAYS = 21;
+const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
 /** What the member has already said yes to, or means to do alone, in the next seven days */
 export function thisWeek(state: State): WeekItem[] {
@@ -23,7 +24,7 @@ export function thisWeek(state: State): WeekItem[] {
 function freeDays(state: State): string[] {
   const busy = new Set(thisWeek(state).map(({ date }) => date));
   const days = Array.from({ length: DAYS }, (_, index) => addDays(state.today, index)).filter((day) => !busy.has(day));
-  const weekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+  const weekend = (day: string) => [0, 6].includes(weekday(day));
   return [...days.filter(weekend), ...days.filter((day) => !weekend(day))];
 }
 
@@ -35,22 +36,26 @@ export function suggestWeek(state: State): Suggestion[] {
   const until = addDays(state.today, DAYS);
   const { plans, outings } = search(state, state.preferences);
   const ideas: Suggestion[] = [];
+  const openDay = (outing: Outing) => days.find((day) => weekday(day) !== outing.place?.closedOn);
+  const take = (day: string) => days.splice(days.indexOf(day), 1);
 
   const again = Object.entries(state.visits).filter(([id]) => !planned.has(id)).sort((a, b) => b[1].length - a[1].length)[0];
   const familiar = again && findOuting(state, again[0]);
-  if (familiar && days[0]) {
+  const familiarDay = familiar && openDay(familiar);
+  if (familiar && familiarDay) {
+    take(familiarDay);
     const times = again[1].length;
-    ideas.push({ outing: familiar, date: days.shift()!, reason: times === 1 ? "You’ve been once. The second time is when a place starts to feel familiar." : `You’ve been ${times} times. Keep it going.` });
+    ideas.push({ outing: familiar, date: familiarDay, reason: times === 1 ? "You’ve been once. The second time is when a place starts to feel familiar." : `You’ve been ${times} times. Keep it going.` });
   }
   const plan = plans.find((each) =>
     each.hostId !== "you" && days.includes(each.stages[0].date) && each.stages[0].date < until && !isPast(state, each)
     && seatsLeft(state, each.stages[0]) > 0 && !each.stages.some((stage) => state.stages[stage.id]));
   if (plan) {
-    days.splice(days.indexOf(plan.stages[0].date), 1);
+    take(plan.stages[0].date);
     ideas.push({ plan, date: plan.stages[0].date, reason: explainFit(state, state.preferences, plan).suits[0] ?? `Good for: ${plan.goodFor.charAt(0).toLowerCase()}${plan.goodFor.slice(1)}.` });
   }
-  const outing = outings.find((each) => !state.visits[each.id] && !planned.has(each.id));
-  if (outing && days[0]) ideas.push({ outing, date: days[0], reason: explainFit(state, state.preferences, outing).suits[0] ?? "Nothing to book and nobody to meet." });
+  const outing = outings.find((each) => !state.visits[each.id] && !planned.has(each.id) && openDay(each));
+  if (outing) ideas.push({ outing, date: openDay(outing)!, reason: explainFit(state, state.preferences, outing).suits[0] ?? "Nothing to book and nobody to meet." });
   return ideas;
 }
 
