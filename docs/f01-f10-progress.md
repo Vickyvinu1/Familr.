@@ -73,6 +73,16 @@ Set up on 23 December 2026, on free plans, separate from the live version.
 - **Not checked on staging:** anything that needs an account, so joining, “Tell hosts”, publishing and the new-member email.
 - **Email:** Vinayak set the site and redirect addresses, the sender and both templates on 23 December 2026. No email has been sent from there yet.
 
+## Going live
+
+Vinayak asked on 23 December 2026 to add the staging features to the live version, with its interface kept as it is and nothing lost.
+
+- **Interface:** both versions ran on the same data, signed out and signed in, at 360 and 1440 wide. 17,094 elements on 296 screens were listed from the live version and looked for in the new one. None is gone, the styles are the same, and the order differs only in Explore with an area chosen, where matches now come before other areas. Some lines are longer (minutes, group size, open days).
+- **Put back after the first staging version:** the four original choices and their words, the reasons on cards, all the idea cards on Home, “It’s been a while” in its place, “Bring” and “Open”, “Plan another one” and “Clear budget and company”.
+- **What gave way:** plans in other areas are shown under their own heading straight away, and can be put away, where F02 asked for them only on request. Cards explain the fit in the earlier words rather than F02’s fact line.
+- **Sign-up:** the first new-member email on the hosted service worked on staging on 23 December 2026: asked for, confirmed by code and registered. Joining a plan there hasn’t been tried.
+- **Database:** `update-live.sql` in the project files holds the five migrations with a check that every existing record is unchanged. `undo-update-live.sql` takes them out again. Both were tested on a copy with the live version’s structure.
+
 ## Release steps, when authorised
 
 1. Back up the database. Run `supabase/reports/inventory.sql`, which only reads.
