@@ -1,6 +1,6 @@
 -- Read only. What is made up, what is real and what needs someone to look, before opening familr to the public.
 -- Run it in the SQL editor. It changes nothing.
-set transaction read only;
+begin transaction read only;
 
 -- 1. Plans by where they came from
 select origin, count(*) as plans, count(*) filter (where cancelled_at is null and ends_at > now()) as still_to_come from public.plans group by origin order by origin;
@@ -27,3 +27,4 @@ group by plans.id order by plans.id;
 select (select count(*) from public.profiles where private.is_made_up(id)) as people, (select count(*) from private.posts where private.is_made_up(author_id)) as posts,
   (select count(*) from private.replies where private.is_made_up(author_id)) as replies, (select count(*) from private.buddies where private.is_made_up(member_id)) as buddies,
   (select count(*) from private.buddy_requests where private.is_made_up(asker_id)) as buddy_requests;
+commit;
