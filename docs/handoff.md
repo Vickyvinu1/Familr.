@@ -101,7 +101,7 @@ Vinayak asked for a way to explore places nearby, save them, plan them, ask conn
 - **Terms and privacy pages** exist because Google requires both, public and linked to its own. They describe what the app does today and haven’t had a legal review. `CONTACT_EMAIL` adds an address for questions.
 - **Google’s place panels are experimental**, so everything that touches them is in `lib/maps/google.ts`. If they fail or a limit is reached, the page says so and points to Explore.
 - **Release order:** the database file `20261223120000_my_places.sql` first, then the app. The new app can’t load a member’s data without it.
-- **Not verified:** Google’s real panels, because the tests use a stand-in, and the live data path against real auth and data servers. Both are checked on staging before a live release.
+- **Checked on staging:** all five categories, a search in words, choosing from the list and from the map, and Google’s place panel, with the free key. The database functions ran there as a member, inside a transaction that was undone. **Not verified:** saving while signed in on the hosted app, and `npm run test:live`, whose two server programs weren’t available.
 
 ## Suggested first build and acceptance tests
 
