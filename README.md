@@ -33,7 +33,7 @@ That is the demo. It keeps everything in your browser. To run the live version, 
 
 **Measuring** is off. Three things have to agree: `NEXT_PUBLIC_MEASURE=on` when building, the `measurement` row in `private.switches`, and the member’s own yes in their account settings. Events hold no names, text or areas, and are deleted after 180 days. `supabase/reports/measures.sql` gives the five totals. In the demo they stay in the page, at `window.familrEvents`.
 
-**AI** is off until `ANTHROPIC_API_KEY` is set (see [.env.example](.env.example)). Explanations cover the demo plans, not plans a visitor creates. The “Not sure? Talk it through” page works without AI by matching words. With a key, signed-in members of the live version get suggestions from Claude, 20 a day at most.
+**AI** comes from two places, both off until they have a key (see [.env.example](.env.example)). `ANTHROPIC_API_KEY` switches on explanations for the demo plans. `GEMINI_API_KEY` with `GEMINI_MODE` lets signed-in members of the live version talk through what they feel like, 20 messages a day at most. It asks up to three small questions, then suggests things on familr or words to look for on the map. Without it, “Not sure? Talk it through” matches words.
 
 **Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, live data in `lib/live`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Read-only operator reports are in `supabase/reports`. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
 

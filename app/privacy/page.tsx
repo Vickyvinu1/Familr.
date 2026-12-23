@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { geminiMode } from "@/lib/ai/gemini";
 
 export const metadata: Metadata = { title: "Privacy" };
 export const dynamic = "force-dynamic";
 
 export default function Page() {
+  const mode = geminiMode();
   const contact = process.env.CONTACT_EMAIL;
   return (
     <article className="page narrow words">
@@ -37,6 +39,13 @@ export default function Page() {
         <h2>Who else handles it</h2>
         <p>Supabase stores the data in Mumbai, Vercel runs the site and Resend sends sign-in emails. Where a page offers suggestions from AI, it says so and tells you what is sent before you send it.</p>
       </section>
+      {mode === "off" ? null : (
+        <section>
+          <h2>Suggestions from AI</h2>
+          <p>“Talk it through” sends what you write, the open plans, outings and communities on familr, and the notes about your taste that you agreed to keep, to Google’s Gemini. It doesn’t send your name, email, location, saved places, recommendations, food choices or connections. familr doesn’t keep the conversation. It only keeps a note if you say yes, and you can remove each one on that page.</p>
+          {mode === "test" ? <p>This is a test version. Google may use what is sent to improve its products, and people there may read it, so use made-up details.</p> : null}
+        </section>
+      )}
       {contact ? <section><h2>Questions</h2><p>Write to <a href={`mailto:${contact}`}>{contact}</a> to ask about your data or have something corrected.</p></section> : null}
       <p className="muted">Last changed on 23 December 2026. See also the <Link href="/terms">terms of use</Link>.</p>
     </article>

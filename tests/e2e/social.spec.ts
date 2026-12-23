@@ -179,14 +179,12 @@ test("the companion matches plain words to what’s here", async ({ page }) => {
   await look(page, "ask");
 });
 
-test("one plain word finds something, and the page goes to the answer", async ({ page }) => {
+test("someone in danger gets a number to call, and no suggestions", async ({ page }) => {
   await open(page, "/ask", "What do you feel like doing?");
-  await page.getByLabel("What you’re after").fill("games");
+  await page.getByLabel("What you’re after").fill("I don’t want to be here anymore");
   await page.getByRole("button", { name: "Suggest something" }).click();
-  const heading = page.getByRole("heading", { name: "You could try" });
-  await expect(heading).toBeFocused();
-  await expect(heading).toBeInViewport();
-  await expect(page.getByRole("link", { name: "Board games with the kids" })).toBeInViewport();
-  await expectSound(page);
-  await look(page, "ask-games");
+  await expect(page.getByText(/Tele-MANAS on 14416/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You could try" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.getByRole("heading", { name: "Not sure how to start?" })).toBeVisible();
 });

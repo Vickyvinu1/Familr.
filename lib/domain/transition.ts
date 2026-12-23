@@ -4,6 +4,7 @@ import { looksPrivate, tidyDetails } from "./details";
 import { attended, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIsPast } from "./selectors";
 import { amountOf } from "./fit";
 import { isPlaceCommand, placeTransition } from "./places";
+import { isTasteCommand, tasteTransition } from "./tastes";
 import { advanceSocial, settle, socialTransition } from "./social";
 import { isTipCommand, tipTransition } from "./tips";
 import { addDays, nextWeekday } from "./time";
@@ -23,6 +24,7 @@ export function transition(state: State, command: Command): Result {
   }
   if (isPlaceCommand(command)) return placeTransition(state, command);
   if (isTipCommand(command)) return tipTransition(state, command);
+  if (isTasteCommand(command)) return tasteTransition(state, command);
   switch (command.type) {
     case "register": {
       const name = command.name.trim();

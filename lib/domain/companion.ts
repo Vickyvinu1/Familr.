@@ -6,7 +6,24 @@ import { INTERESTS, LOCALITIES, type Cost, type Interest, type Locality, type St
 
 /** Something the companion may point to. It can’t name anything that isn’t in this list. */
 export type Candidate = { id: string; href: string; title: string; facts: string };
-export type Advice = { reply: string; ids: string[] };
+/** One way to spend the time: something on familr, or words to look for on the map. */
+export type Direction = { title: string; why: string; weigh: string; id: string | null; search: string | null; area: Locality | null };
+export type Advice = {
+  reply: string;
+  /** A small question whose answer would change the suggestions */
+  question: { text: string; choices: string[] } | null;
+  directions: Direction[];
+  /** Something about their taste the member may agree to keep */
+  taste: string | null;
+};
+export type Turn = { from: "member" | "familr"; text: string };
+/** After this many questions the assistant has to suggest something */
+export const MOST_QUESTIONS = 3;
+
+const DANGER = /\b(suicid\w*|kill (myself|me)|end (my life|it all)|hurt(ing)? myself|harm(ing)? myself|self[- ]?harm|don.?t want to (live|be alive|be here any ?more)|want to die|better off (dead|without me)|no reason to live|(he|she|they|someone|husband|partner|boyfriend|girlfriend)( is| are|’s|'s)? (hit(s|ting)?|beat(s|ing)?|hurt(s|ing)?|follow(s|ing)|threaten(s|ing)?) me|being (attacked|followed)|not safe|unsafe|overdos\w*)\b/i;
+/** Checked on the device, before anything is sent to an AI. */
+export const needsHelp = (text: string) => DANGER.test(text);
+export const HELP_FIRST = "That sounds serious, and you deserve a person rather than a suggestion. If you’re in danger, call 112 now. To talk to someone at any hour, call Tele-MANAS on 14416. It’s free.";
 
 const WORDS: Record<Interest, RegExp> = {
   badminton: /badminton|shuttle|racket|sport|play|game of|exercise|active/i,
@@ -30,9 +47,10 @@ const FREE = /free|no money|cheap|budget|broke/i;
 
 const cost = (value: Cost) => (value.kind === "free" ? "free" : `${formatRupees(value.amount)}`);
 
+/** A circle’s own plans are left out: they’re private, and this list goes to the AI. */
 export function candidates(state: State): Candidate[] {
   return [
-    ...allPlans(state).filter((plan) => !plan.cancelled && !isPast(state, plan) && plan.hostId !== "you" && !plan.stages.some((stage) => state.stages[stage.id] === "confirmed")).slice(0, 20).map((plan) => ({
+    ...allPlans(state).filter((plan) => !plan.cancelled && !plan.circleId && !isPast(state, plan) && plan.hostId !== "you" && !plan.stages.some((stage) => state.stages[stage.id] === "confirmed")).slice(0, 20).map((plan) => ({
       id: `plan-${plan.id}`, href: `/plans/${plan.id}`, title: plan.title,
       facts: `With other people. ${INTERESTS[plan.interest]}, ${LOCALITIES[plan.locality]}, ${formatShortDate(plan.stages[0].date)} ${formatRange(plan.stages[0].start, plan.stages[0].end)}, ${cost(plan.stages[0].cost)}, ${seatsLeft(state, plan.stages[0]) ? "has places" : "full, waitlist open"}. ${plan.summary}`,
     })),
@@ -48,22 +66,23 @@ export function candidates(state: State): Candidate[] {
 
 /** Works without AI: matches words to what is there, and says so. */
 export function advise(state: State, text: string): Advice {
-  const interests = interestsIn(text);
-  const words = wordsIn(text);
-  /** Their own words in a title or description, for anything the activities above don’t cover */
-  const named = ({ title, summary }: { title: string; summary: string }) => {
-    const [name, about] = [wordsIn(title), wordsIn(summary)];
-    return words.some((word) => name.includes(word)) ? 3 : words.some((word) => about.includes(word)) ? 2 : 0;
-  };
+  const list = candidates(state);
+  const { reply, ids } = needsHelp(text) ? { reply: HELP_FIRST, ids: [] } : match(state, text, list);
+  const directions = ids.flatMap((id) => list.filter((each) => each.id === id)).map(({ id, title, facts }) => ({ title, why: facts, weigh: "", id, search: null, area: null }));
+  return { reply, question: null, directions, taste: null };
+}
+
+function match(state: State, text: string, list: Candidate[]): { reply: string; ids: string[] } {
+  const interests = (Object.keys(WORDS) as Interest[]).filter((interest) => WORDS[interest].test(text));
   const locality = (Object.keys(LOCALITIES) as Locality[]).find((key) => text.toLowerCase().includes(LOCALITIES[key].split(" ")[0]!.toLowerCase()));
   const [alone, people, help, today, free] = [ALONE, PEOPLE, HELP, TODAY, FREE].map((pattern) => pattern.test(text));
   if (help && interests.length === 0) {
     const community = state.social.communities.find(({ interest }) => interest === null);
     return { reply: "For something practical, one volunteer or a quick question usually works best.", ids: ["buddy", ...(community ? [`community-${community.id}`] : [])] };
   }
-  const score = (item: { interest: Interest; locality: Locality; title: string; summary: string }, value: Cost) =>
-    named(item) + (interests.includes(item.interest) ? 4 : 0) + (locality === item.locality ? 2 : 0) + (free ? (value.kind === "free" ? 2 : -2) : 0);
-  const known = new Set(candidates(state).map(({ id }) => id));
+  const score = (item: { interest: Interest; locality: Locality }, value: Cost) =>
+    (interests.includes(item.interest) ? 4 : 0) + (locality === item.locality ? 2 : 0) + (free ? (value.kind === "free" ? 2 : -2) : 0);
+  const known = new Set(list.map(({ id }) => id));
   const found = [
     ...(alone && !people ? [] : allPlans(state)).map((plan) => ({ id: `plan-${plan.id}`, title: plan.title, score: score(plan, plan.stages[0].cost) + (people ? 3 : 0) + (today && plan.stages[0].date !== state.today ? -5 : 0) })),
     ...state.outings.map((outing) => ({ id: `outing-${outing.id}`, title: outing.title, score: score(outing, outing.cost) + (alone || today ? 3 : 0) })),
