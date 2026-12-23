@@ -411,5 +411,6 @@ export function initialState(): State {
     offerEnds: {},
     visits: {},
     myPlaces: [],
+    tips: [],
   };
 }

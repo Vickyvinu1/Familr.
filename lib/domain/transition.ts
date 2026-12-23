@@ -5,6 +5,7 @@ import { attended, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIs
 import { amountOf } from "./fit";
 import { isPlaceCommand, placeTransition } from "./places";
 import { advanceSocial, settle, socialTransition } from "./social";
+import { isTipCommand, tipTransition } from "./tips";
 import { addDays, nextWeekday } from "./time";
 import type { Command, Plan, PlanDraft, Result, Seen, Stage, StageStatus, State } from "./types";
 
@@ -21,6 +22,7 @@ export function transition(state: State, command: Command): Result {
     return fail("Add your first name to continue.");
   }
   if (isPlaceCommand(command)) return placeTransition(state, command);
+  if (isTipCommand(command)) return tipTransition(state, command);
   switch (command.type) {
     case "register": {
       const name = command.name.trim();

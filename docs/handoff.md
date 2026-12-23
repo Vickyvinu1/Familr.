@@ -104,6 +104,16 @@ Vinayak asked for a way to explore places nearby, save them, plan them, ask conn
 - **Release order:** the database file `20261223120000_my_places.sql` first, then the app. The new app can’t load a member’s data without it.
 - **Not verified:** `npm run test:live`, whose two server programs weren’t available.
 
+## Recommendations from circles, 23 December 2026
+
+Vinayak asked that when someone in a circle searches for something, they see everything their circle recommends for that category.
+
+- **Recommending is its own step.** Saving a place stays private. “Recommend to a circle” names the circle and says who will see it.
+- **They come first, and from anywhere in the covered city.** The usual search stops at 7 km, but a friend’s recommendation is shown however far away it is. A place’s category comes from the place list, so nobody has to tag it.
+- **Only the circle sees them, only while both people are in it.** Leaving a circle deletes what someone recommended to it. A block hides both people’s recommendations from each other. A paused account can’t recommend.
+- **A bad note** is handled by reporting or blocking the person on the Circles page. The team can’t yet remove a single note.
+- **Release order:** the database file `20261223160000_circle_tips.sql` first, then the app.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |

@@ -35,7 +35,7 @@ export function parseState(raw: string | null): State | null {
     const complete = Object.entries(template).every(([name, sample]) => {
       const saved = value[name];
       // Added after the first release, so older saved states don’t have it
-      if (saved === undefined && ["time", "offerEnds", "social", "dismissed", "myPlaces"].includes(name)) return true;
+      if (saved === undefined && ["time", "offerEnds", "social", "dismissed", "myPlaces", "tips"].includes(name)) return true;
       if (name === "search") return true;
       if (name === "member") return saved === null || (isObject(saved) && typeof saved.name === "string");
       if (Array.isArray(sample)) return Array.isArray(saved);

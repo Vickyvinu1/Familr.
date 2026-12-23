@@ -17,6 +17,7 @@ export default function Page() {
           <li>Your first name. People you join plans with see it. If you host or post, all members do.</li>
           <li>What you do here: plans, messages, posts, saved places, visits and connections.</li>
           <li>For places you keep from the map: which place it is, whether it’s saved, to do or been, the days you went and your own note. Only you can see these.</li>
+          <li>Places you recommend to a circle, with your note. Everyone in that circle sees them with your name, until you take them back or leave the circle.</li>
         </ul>
         <p>It stays until you delete it or your account. Deleting your account, at the bottom of Home, deletes everything tied to it.</p>
       </section>

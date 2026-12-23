@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { findPlace, type MyPlace, type PlaceKind } from "@/lib/domain/places";
+import { joinedCircles } from "@/lib/domain/tips";
 import { addDays, formatShortDate } from "@/lib/domain/time";
 import { useFamilr } from "./familr-provider";
-import { TextField, WordsField } from "./fields";
+import { SelectField, TextField, WordsField } from "./fields";
 
 const times = (count: number) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
 
@@ -19,8 +21,15 @@ export function placeStatus(place: MyPlace, today: string): string {
   return been ? `Saved. ${been}.` : "Saved.";
 }
 
+type Props = { id: string; kind: PlaceKind; name?: string };
+
 /** Everything a member can do with a place on the map. `name` tells buttons in a list apart. */
-export function PlaceActions({ id, kind, name = "this place" }: { id: string; kind: PlaceKind; name?: string }) {
+export function PlaceActions(props: Props) {
+  const { state } = useFamilr();
+  return <><Keep {...props} />{state.member ? <Recommend id={props.id} name={props.name} /> : null}</>;
+}
+
+function Keep({ id, kind, name = "this place" }: Props) {
   const { state, actions } = useFamilr();
   const place = findPlace(state, id);
   const keep = (stage: "saved" | "todo", on: string | null, success: string) => actions.run({ type: "keep-place", id, kind: place?.kind ?? kind, stage, on }, { success });
@@ -46,6 +55,40 @@ export function PlaceActions({ id, kind, name = "this place" }: { id: string; ki
       {place.stage === "todo" ? <PickDay key={place.on} id={id} on={place.on} name={name} onPick={(day) => keep("todo", day, day ? `It’s on your list for ${formatShortDate(day)}.` : "No day set. It’s still on your list.")} /> : null}
       <Note key={place.note} id={id} note={place.note} name={name} />
     </div>
+  );
+}
+
+/** A step of its own, so nothing someone saves for themselves reaches anyone */
+function Recommend({ id, name = "this place" }: Omit<Props, "kind">) {
+  const { state, actions } = useFamilr();
+  const circles = joinedCircles(state);
+  const own = state.tips.filter((tip) => tip.id === id && !tip.by && circles.some((circle) => circle.id === tip.circleId));
+  const nameOf = (circleId: string) => circles.find((circle) => circle.id === circleId)!.name;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const circleId = circles.some((circle) => circle.id === chosen) ? chosen! : circles[0]?.id ?? "";
+  return (
+    <>
+      {own.map((tip) => (
+        <div key={tip.circleId} className="near-own">
+          <p>You recommended this to {nameOf(tip.circleId)}.</p>
+          <button type="button" className="button button-quiet" aria-label={`Take back from ${nameOf(tip.circleId)}: ${name}`} onClick={() => actions.run({ type: "unrecommend-place", id, circleId: tip.circleId }, { success: "Taken back. Your circle no longer sees it." })}>Take back</button>
+        </div>
+      ))}
+      <details className="more-choices">
+        <summary aria-label={`Recommend to a circle: ${name}`}>Recommend to a circle</summary>
+        {circles.length ? (
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            actions.run({ type: "recommend-place", id, circleId, note }, { success: `Recommended to ${nameOf(circleId)}.` });
+          }}>
+            <SelectField label="Circle" value={circleId} options={Object.fromEntries(circles.map((circle) => [circle.id, circle.name]))} onChange={(value) => setChosen(value)} />
+            <WordsField label="Why you like it, if you want to say" value={note} max={200} rows={2} onValue={setNote} hint="Everyone in the circle sees your name and this note." />
+            <button className="button button-outline" type="submit">Recommend</button>
+          </form>
+        ) : <p>You’re not in a circle yet. <Link href="/circles">See how circles start</Link></p>}
+      </details>
+    </>
   );
 }
 

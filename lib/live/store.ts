@@ -15,7 +15,7 @@ const TRY_AGAIN = "That didn’t work. Check your connection and try again.";
 export const emptyState = (): State => ({
   version: 1, today: "2000-01-01", time: "00:00", account: null, member: null, preferences: NO_PREFERENCES, search: null, dismissed: [],
   plans: [], published: [], outings: [], people: {}, requests: [], daysAhead: 28,
-  saved: [], stages: {}, offerEnds: {}, released: {}, demand: [], reconnections: {}, social: emptySocial(), visits: {}, myPlaces: [],
+  saved: [], stages: {}, offerEnds: {}, released: {}, demand: [], reconnections: {}, social: emptySocial(), visits: {}, myPlaces: [], tips: [],
 });
 
 type Outcome = { data?: unknown; error: { code?: string; message: string } | null };
@@ -128,6 +128,9 @@ export async function send(client: SupabaseClient, state: State, command: Comman
     case "note-place":
     case "went-place":
       return client.rpc("act_place", { command });
+    case "recommend-place":
+    case "unrecommend-place":
+      return client.rpc("act_tip", { command });
     case "set-preferences":
     case "set-search":
     case "dismiss":

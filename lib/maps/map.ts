@@ -1,9 +1,9 @@
-import type { Found } from "@/lib/domain/nearby";
+import { WIDE_KM, type Found, type Recommended } from "@/lib/domain/nearby";
 import type { Point } from "@/lib/domain/places";
 
 /** OpenFreeMap serves OpenStreetMap’s map without a key, a card or a limit. It draws its own credits. */
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
-export type MapHandle = { show: (places: readonly Found[], centre: Point, me: boolean) => void; choose: (id: string | null) => void; stop: () => void };
+export type MapHandle = { show: (places: readonly (Found | Recommended)[], centre: Point, me: boolean) => void; choose: (id: string | null) => void; stop: () => void };
 
 /** The map is a picture of the list beside it, so it’s left out for keyboards and screen readers. Throws where a browser can’t draw it. */
 export async function createMap(box: HTMLElement, centre: Point, onChoose: (id: string) => void): Promise<MapHandle> {
@@ -18,10 +18,12 @@ export async function createMap(box: HTMLElement, centre: Point, onChoose: (id: 
     show(places, middle, me) {
       markers.forEach(({ marker }) => marker.remove());
       const bounds = new LngLatBounds(middle, middle);
+      // One far recommendation shouldn’t shrink everything else, unless there’s nothing else
+      const close = places.filter(({ km }) => km <= WIDE_KM);
+      (close.length ? close : places).forEach((place) => bounds.extend(place));
       markers = places.map((place) => {
-        const element = pin("map-pin");
+        const element = pin("tips" in place ? "map-pin map-pin-circle" : "map-pin");
         element.addEventListener("click", () => onChoose(place.id));
-        bounds.extend(place);
         return { id: place.id, marker: new Marker({ element, anchor: "bottom" }).setLngLat(place).addTo(map) };
       });
       if (me) markers.push({ id: "", marker: new Marker({ element: pin("map-me") }).setLngLat(middle).addTo(map) });
