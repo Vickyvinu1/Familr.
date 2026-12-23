@@ -1,8 +1,8 @@
 # F01–F10 progress
 
-Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Not merged and not deployed.
+Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Not merged, and not on the live site. A private staging site runs this branch.
 
-**In short:** all ten are implemented and pass locally. None has been verified on staging, because there is no staging. Public rollout is blocked by the plan’s own rule on sample bookings, and by new-member sign-up, which nobody has tried on the hosted version.
+**In short:** all ten are implemented and pass locally. None has been verified on staging: the site is up, but its database is still empty (see Staging). Public rollout is blocked by the plan’s own rule on sample bookings, and by new-member sign-up, which nobody has tried on the hosted version.
 
 ## Status
 
@@ -63,10 +63,18 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 
 **Upgrade on a copy with the made-up data:** visitors saw 34 plans before and after, and a member 35. Closing made-up plans took a visitor to 0 and left the member the 19 they were part of. Opening it again restored all.
 
+## Staging
+
+Set up on 23 December 2026, on free plans, separate from the live version.
+
+- **Site:** Vercel project `familr-staging`, deployed from `a8bbbcf`, at `familr-staging-tru-light.vercel.app`. Vercel sign-in is set to cover every address. It doesn’t update by itself.
+- **Database:** Supabase project `familr-staging`, still empty. Loading the migrations and made-up people waits for Vinayak’s approval in Supabase.
+- **Only Vinayak can set, in that Supabase project:** the site and redirect addresses, the email sender, and the two email templates from `supabase/templates/sign-in.html`. Until then sign-in emails there reach the organisation’s own members only.
+
 ## Release steps, when authorised
 
 1. Back up the database. Run `supabase/reports/inventory.sql`, which only reads.
-2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The version this work started from, `d911623`, works on the new database. Confirm that’s the one online, or repeat the live tests with the one that is. The new app reads columns the old one doesn’t have, so it can’t go first.
+2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The version this work started from, `d911623`, works on the new database. The build online, `478b245`, differs from it only in docs, made-up data and tests, so its app code is the one tested. The new app reads columns the old one doesn’t have, so it can’t go first.
 3. Deploy to staging. Check sign-up, redirects, permissions and the confirmation email, with an authorised new address.
 4. Deploy the app. Leave measuring off.
 5. Decide on made-up plans. To close them: `update private.switches set is_on = false where name = 'demo_plans_open';`
