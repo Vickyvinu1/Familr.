@@ -1,5 +1,6 @@
+import { SLOTS } from "@/lib/domain/demand";
 import { CUISINES, DIETS, FOOD_MODES } from "@/lib/domain/food";
-import { AVAILABILITY, BUDGETS, COMPANY, INTERESTS, LOCALITIES, NO_PREFERENCES, type Preferences } from "@/lib/domain/types";
+import { AVAILABILITY, BUDGETS, COMPANY, INTERESTS, LOCALITIES, NO_PREFERENCES, type DemandEntry, type Preferences } from "@/lib/domain/types";
 import { WANTS } from "@/lib/domain/wants";
 
 const pick = <T extends object>(options: T, value: unknown): keyof T | null =>
@@ -20,6 +21,12 @@ export function readPreferences(params: Params, known: Preferences = NO_PREFEREN
   const availability = pick(AVAILABILITY, params.get("when"));
   if (!interests.length && !wants.length && !locality && !company && !budget && !availability) return null;
   return { interests, wants, locality, company: company ?? "any", budget: budget ?? "any", availability: availability ?? "any", food: known.food };
+}
+
+/** Reads what a host was asked for from a link. Null unless all of it is there. */
+export function readDemand(params: Params): DemandEntry | null {
+  const [interest, locality, slot] = [pick(INTERESTS, params.get("interest")), pick(LOCALITIES, params.get("area")), pick(SLOTS, params.get("slot"))];
+  return interest && locality && slot ? { interest, locality, slot } : null;
 }
 
 export function exploreHref({ interests, wants, locality, company, budget, availability }: Preferences): string {

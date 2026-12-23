@@ -147,6 +147,26 @@ Vinayak asked for a second assistant that helps people learn the app faster, and
 - **No database change.**
 - **Not verified:** answers from the real model. The checks around them are tested with a stand-in.
 
+## Seven levels of help, 23 December 2026
+
+Vinayak asked for seven levels of AI help, “all AI enabled”. They are one assistant with seven abilities, not seven bots, so people don’t have to know which one to ask.
+
+| Level | Where it is | What the device works out first |
+|---|---|---|
+| Conversational search | “What do you feel like doing?” | What’s open, and a spending limit such as “under ₹300” |
+| Personalised reasoning | “Why would this suit me?” on a plan | Choices, history and the notes they agreed to |
+| Contextual planning | “Plan a day with me” on Home | What’s booked, free gaps, travel time and opening hours |
+| Routine intelligence | “Your routine” in My journey | What they went to, how often and on which day |
+| Relationship intelligence | “Who could I catch up with?” in Circles | People who both said they’d meet again |
+| Community demand intelligence | “Help me choose what to start” in Create | Totals of what people asked for, against what’s planned |
+| Lifestyle companionship | “My week has changed” | Which plans and habits no longer fit |
+
+- **Rules find the facts and AI chooses.** The device lists the only things the AI may pick. An answer with an unknown ID, a new number, a link or a time of day is dropped, and the page shows what the rules found.
+- **Nothing happens without a tap.** The AI can’t join, message, publish or cancel. A draft message or title opens in the usual page, ready to change.
+- **What is sent:** the facts for that one question and what the member typed. Other people are “person-1”. No names, emails, location or food choices. Words that suggest harm are caught on the device and nothing is sent.
+- **Limit and cost:** all levels share the 20 messages a day. No database change.
+- **Assumptions to confirm:** the demand level helps members who could host, because the request didn’t say who it is for. “Mutual contacts” means people who both said they’d meet again. A day plan leaves 30 minutes between things in one area and an hour between areas. “Money is tight” is read as ₹200.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |
