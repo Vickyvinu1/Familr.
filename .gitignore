@@ -8,3 +8,10 @@ coverage/
 .DS_Store
 private/
 *.log
+
+.superpowers/
+test-results/
+playwright-report/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
