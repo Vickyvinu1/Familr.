@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { readMessage } from "@/lib/domain/share";
 import { openThreads } from "@/lib/domain/social";
 import { useFamilr } from "./familr-provider";
 import { WordsField } from "./fields";
@@ -54,7 +55,7 @@ export function Talk({ threadKey }: { threadKey: string }) {
             {messages.filter((message) => !blocked.has(message.authorId)).map((message) => (
               <li key={message.id} data-mine={message.authorId === "you"}>
                 <p className="muted">{message.authorId === "you" ? "You" : message.author}, {formatWhen(message.at)}</p>
-                <p className="body">{message.body}</p>
+                <Body text={message.body} />
                 {message.authorId === "you" ? null : <Report kind="message" id={message.id} />}
               </li>
             ))}
@@ -77,4 +78,9 @@ export function Talk({ threadKey }: { threadKey: string }) {
       </form>
     </div>
   );
+}
+
+function Body({ text }: { text: string }) {
+  const message = readMessage(text);
+  return <><p className="body">{message.text}</p>{message.href ? <Link className="text-link" href={message.href}>See it on the map</Link> : null}</>;
 }

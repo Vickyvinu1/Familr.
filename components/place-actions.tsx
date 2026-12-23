@@ -7,6 +7,7 @@ import { joinedCircles } from "@/lib/domain/tips";
 import { addDays, formatShortDate } from "@/lib/domain/time";
 import { useFamilr } from "./familr-provider";
 import { SelectField, TextField, WordsField } from "./fields";
+import { Invite } from "./share";
 
 const times = (count: number) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
 
@@ -21,15 +22,15 @@ export function placeStatus(place: MyPlace, today: string): string {
   return been ? `Saved. ${been}.` : "Saved.";
 }
 
-type Props = { id: string; kind: PlaceKind; name?: string };
+type Props = { id: string; kind: PlaceKind; name: string };
 
 /** Everything a member can do with a place on the map. `name` tells buttons in a list apart. */
 export function PlaceActions(props: Props) {
   const { state } = useFamilr();
-  return <><Keep {...props} />{state.member ? <Recommend id={props.id} name={props.name} /> : null}</>;
+  return <><Keep {...props} />{state.member ? <><Recommend id={props.id} name={props.name} /><Invite id={props.id} name={props.name} /></> : null}</>;
 }
 
-function Keep({ id, kind, name = "this place" }: Props) {
+function Keep({ id, kind, name }: Props) {
   const { state, actions } = useFamilr();
   const place = findPlace(state, id);
   const keep = (stage: "saved" | "todo", on: string | null, success: string) => actions.run({ type: "keep-place", id, kind: place?.kind ?? kind, stage, on }, { success });
@@ -59,7 +60,7 @@ function Keep({ id, kind, name = "this place" }: Props) {
 }
 
 /** A step of its own, so nothing someone saves for themselves reaches anyone */
-function Recommend({ id, name = "this place" }: Omit<Props, "kind">) {
+function Recommend({ id, name }: Omit<Props, "kind">) {
   const { state, actions } = useFamilr();
   const circles = joinedCircles(state);
   const own = state.tips.filter((tip) => tip.id === id && !tip.by && circles.some((circle) => circle.id === tip.circleId));
