@@ -114,6 +114,10 @@ Vinayak asked that when someone in a circle searches for something, they see eve
 - **A bad note** is handled by reporting or blocking the person on the Circles page. The team can’t yet remove a single note.
 - **Release order:** the database file `20261223160000_circle_tips.sql` first, then the app.
 
+## Matching plain words, 23 December 2026
+
+Vinayak typed “games” on “What do you feel like doing?” and saw nothing. Two causes: only “board game” was recognised, and the answer opened below the screen. “Talk it through” now also looks for someone’s own words in titles and descriptions, shows a weekly plan once, and moves to the answer. It still isn’t AI.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |

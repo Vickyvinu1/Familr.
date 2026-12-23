@@ -178,3 +178,15 @@ test("the companion matches plain words to what’s here", async ({ page }) => {
   await expectSound(page);
   await look(page, "ask");
 });
+
+test("one plain word finds something, and the page goes to the answer", async ({ page }) => {
+  await open(page, "/ask", "What do you feel like doing?");
+  await page.getByLabel("What you’re after").fill("games");
+  await page.getByRole("button", { name: "Suggest something" }).click();
+  const heading = page.getByRole("heading", { name: "You could try" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Board games with the kids" })).toBeInViewport();
+  await expectSound(page);
+  await look(page, "ask-games");
+});

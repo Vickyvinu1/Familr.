@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { advise, candidates, type Advice } from "@/lib/domain/companion";
 import type { SceneName } from "@/lib/scenes";
 import { getClient } from "@/lib/live/client";
@@ -20,6 +20,13 @@ export function Companion({ aiEnabled }: { aiEnabled: boolean }) {
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState<(Advice & { ai: boolean }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The answer opens below the form, often out of sight, so go to it
+  useEffect(() => {
+    if (!answer) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, [answer]);
   if (!meta.ready) return <Loading />;
   const list = candidates(state);
   const useAi = aiEnabled && meta.live && Boolean(state.member);
@@ -58,7 +65,7 @@ export function Companion({ aiEnabled }: { aiEnabled: boolean }) {
       <section aria-live="polite">
         {answer ? (
           <>
-            <h2>{found.length ? "You could try" : "Here’s a thought"}</h2>
+            <h2 ref={heading} tabIndex={-1}>{found.length ? "You could try" : "Here’s a thought"}</h2>
             <p>{answer.reply}</p>
             <ul className="cards">{found.map(({ id, href, title, facts }) => <li key={id}><h3><Link href={href}>{title}</Link></h3><p className="muted">{facts}</p></li>)}</ul>
             {answer.ai ? <p className="hint">Suggested by AI from what’s on familr. Check the details on each page.</p> : null}
