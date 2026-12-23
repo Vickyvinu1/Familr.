@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { seatsLeft, stageIsPast } from "@/lib/domain/selectors";
 import type { Preferences } from "@/lib/domain/types";
 import { toInstant, toLocal, toState, type Rows } from "@/lib/live/read";
-import { readable, tooMany } from "@/lib/live/store";
+import { readable, tooMany, unsent } from "@/lib/live/store";
 
 const NOW = Date.parse("2027-01-09T04:00:00Z"); // 9:30 am in Bengaluru
 const preferences: Preferences = { interest: null, locality: null, company: "any", budget: "any" };
@@ -63,6 +63,13 @@ describe("live state", () => {
   it("tells a short wait from the hourly email limit", () => {
     expect(tooMany("For security purposes, you can only request this after 43 seconds.")).toContain("43 seconds");
     expect(tooMany("email rate limit exceeded")).toContain("Try again in an hour");
+  });
+
+  it("blames the address only when the address is the problem", () => {
+    expect(unsent({ status: 500, code: "unexpected_failure", message: "Error sending magic link email" })).toContain("can’t send emails right now");
+    expect(unsent({ status: 400, code: "email_address_invalid", message: "" })).toContain("Check the address");
+    expect(unsent({ status: 429, message: "email rate limit exceeded" })).toContain("Try again in an hour");
+    expect(unsent({ status: 0, message: "Failed to fetch" })).not.toContain("address");
   });
   it("shows the database’s own refusals and nothing technical", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

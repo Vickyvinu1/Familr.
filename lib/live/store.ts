@@ -27,6 +27,18 @@ export type LiveStore = Store & { account: Account; watchSession: () => () => vo
 
 const failed = (message: string): Result => ({ ok: false, error: { message } });
 
+/** Why a sign-in email didn’t go, blaming the address only when the address is the problem. */
+export function unsent({ status, code, message }: { status?: number; code?: string; message: string }): string {
+  if (code === "email_address_not_authorized") {
+    return "This preview can only email the familr team so far. Use the address of your Supabase account.";
+  }
+  if (status === 429) return tooMany(message);
+  if (!status) return TRY_AGAIN;
+  return status >= 500
+    ? "We can’t send emails right now. Your address isn’t the problem. Try again in a few minutes."
+    : "We couldn’t send an email there. Check the address and try again.";
+}
+
 /** One person has to wait seconds between emails. The whole project has an hourly limit, and then waiting a minute doesn’t help. */
 export function tooMany(message: string): string {
   const seconds = /after (\d+) seconds?/.exec(message)?.[1];
@@ -174,11 +186,7 @@ export function createLiveStore(): LiveStore {
         try {
           const client = await getClient();
           const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/home` } });
-          if (!error) return null;
-          if (error.code === "email_address_not_authorized") {
-            return "This preview can only email the familr team so far. Use the address of your Supabase account.";
-          }
-          return error.status === 429 ? tooMany(error.message) : "We couldn’t send an email there. Check the address and try again.";
+          return error ? unsent(error) : null;
         } catch {
           return TRY_AGAIN;
         }
