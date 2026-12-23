@@ -33,7 +33,9 @@ The chosen name and archway artwork supersede early naming and design exploratio
 
 **Not verified:** a live AI answer (no key was available), and a sign-in email from the hosted project. Sign-in and the whole journey were tested against the real auth and data servers on a local machine, and the hosted database matches that one. AI explanations are off in the live version. No newcomer has tried either version.
 
-**Hosted sign-in setup:** in Supabase, add the site’s address under Authentication, URL Configuration. The free plan’s own email sender does not allow edited templates, so its emails carry a link and no code. A custom email sender removes that limit.
+**Hosted sign-in setup:** in Supabase, add the site’s address under Authentication, URL Configuration. The built-in email sender only writes to members of the Supabase organisation, a few times an hour, with a link and no code. A custom email sender removes those limits, so nobody outside the team can sign in until there is one.
+
+**Live preview:** the Vercel project `familr-live`, behind Vercel sign-in like the demo. It was deployed from commit `8d6af22` and does not update by itself. As a signed-out visitor, the hosted database returns the places to go alone and refuses profiles, places, saved items and visits.
 
 **Before real users:** a custom email sender, real places to replace the made-up ones, reporting and moderation, age checks beyond a tick box, data retention, and a limit on AI requests per visitor. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
 
