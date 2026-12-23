@@ -4,7 +4,7 @@
 
 A mobile-first web experience helping adults build a sense of belonging in a new city. The Bengaluru pilot focuses on the first 90 days, then on routines and relationships that keep people coming back.
 
-**Status:** All eight modules of the product note work in both versions: a demo with fictional people, places and plans, and a live one with email sign-in on Supabase and real places. No payments. Both run as private previews on Vercel behind sign-in. Neither is public.
+**Status:** All eight modules of the product note work in both versions: a demo with fictional people, places and plans, and a live one with email sign-in on Supabase and real places. No payments. The live one is public, by Vinayak’s choice, and still shows made-up people and plans. The demo sits behind a Vercel login. The F01–F10 work on this branch isn’t deployed: see the [progress tracker](docs/f01-f10-progress.md).
 
 ## Run the prototype
 
@@ -27,9 +27,13 @@ That is the demo. It keeps everything in your browser. To run the live version, 
 
 **Walk through the demo:** choose badminton, open the Saturday game and join its waitlist. Then open the green bar at the top to free up a place, and later to skip to Monday. Progress stays in your browser. “Start over” clears it. The same bar opens the safety desk, where you can play the reviewer.
 
+**Finding something that fits:** Explore shows only what matches the chosen activity, area, company, budget and free time. Other areas open when asked. Places carry opening days, so a closed day is never suggested. Food can be narrowed by cuisine and diet: those choices stay in the browser and out of web addresses, and unknown places are listed apart.
+
+**Measuring** is off. Three things have to agree: `NEXT_PUBLIC_MEASURE=on` when building, the `measurement` row in `private.switches`, and the member’s own yes in their account settings. Events hold no names, text or areas, and are deleted after 180 days. `supabase/reports/measures.sql` gives the five totals. In the demo they stay in the page, at `window.familrEvents`.
+
 **AI** is off until `ANTHROPIC_API_KEY` is set (see [.env.example](.env.example)). Explanations cover the demo plans, not plans a visitor creates. The “Not sure? Talk it through” page works without AI by matching words. With a key, signed-in members of the live version get suggestions from Claude, 20 a day at most.
 
-**Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, live data in `lib/live`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
+**Where things are:** product rules in `lib/domain`, demo data in `lib/demo`, live data in `lib/live`, AI in `lib/ai`, screens in `app` and `components`, database in `supabase`. The [design](docs/superpowers/specs/2026-12-23-first-prototype-design.md) explains what is in and out, and why. Read-only operator reports are in `supabase/reports`. Agent skills live in `.claude/skills`, pinned by `skills-lock.json`.
 
 ## Brand
 

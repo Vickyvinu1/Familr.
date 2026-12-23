@@ -1,5 +1,6 @@
 import { addDays } from "@/lib/domain/time";
-import type { Content, Outing, Plan, State } from "@/lib/domain/types";
+import type { Hours } from "@/lib/domain/opening";
+import { NO_PREFERENCES, type Content, type Outing, type Plan, type State } from "@/lib/domain/types";
 import { PEOPLE } from "./people";
 import { initialSocial } from "./social";
 
@@ -10,6 +11,9 @@ const WEEKS = 4;
 const COURT_CANCELLATION =
   "Free to cancel until 8 pm the evening before. After that your court share still counts.";
 const OPEN_CANCELLATION = "Cancel any time before it starts so someone else can have the place.";
+
+const ALL_DAY: Hours = ["00:00", "24:00"];
+const everyDay = (...hours: Hours[]) => Array.from({ length: 7 }, () => hours);
 
 /** One week of plans. The first week’s Saturday game is full on purpose. */
 function week(index: number): Plan[] {
@@ -26,6 +30,7 @@ function week(index: number): Plan[] {
       hostId: "meera",
       goodFor: "Beginners and anyone coming alone",
       bring: "Non-marking shoes. Spare rackets are there.",
+      details: { level: "new", landmark: "The front desk, beside the shoe racks", firstTimers: true, access: "Courts are on the ground floor. The washroom has a step." },
       cancellation: COURT_CANCELLATION,
       attendeeIds: ["arjun", "nila", "farah", "dev"],
       stages: [
@@ -36,6 +41,7 @@ function week(index: number): Plan[] {
           start: "08:00",
           end: "09:00",
           venue: "Demo sports hall, HSR Layout",
+          venueStatus: "booked",
           cost: { kind: "share", amount: 200 },
           capacity: 6,
           taken: index === 0 ? 6 : 4,
@@ -47,6 +53,7 @@ function week(index: number): Plan[] {
           start: "09:15",
           end: "10:15",
           venue: "Demo café, a short walk away",
+          venueStatus: "open",
           cost: { kind: "venue", amount: 150 },
           capacity: 8,
           taken: 4,
@@ -63,6 +70,7 @@ function week(index: number): Plan[] {
       hostId: "joseph",
       goodFor: "People who prefer a small table",
       bring: "Just an appetite.",
+      details: { landmark: "The table nearest the window", firstTimers: true, access: "One step at the door. It gets loud after 10.", cuisine: "karnataka" },
       cancellation: OPEN_CANCELLATION,
       attendeeIds: ["joseph", "tara"],
       stages: [
@@ -73,6 +81,7 @@ function week(index: number): Plan[] {
           start: "09:00",
           end: "10:30",
           venue: "Demo breakfast room, Jayanagar",
+          venueStatus: "unconfirmed",
           cost: { kind: "venue", amount: 180 },
           capacity: 5,
           taken: 2,
@@ -89,6 +98,7 @@ function week(index: number): Plan[] {
       hostId: "imran",
       goodFor: "Quiet company, all fitness levels",
       bring: "Water and shoes that can get dusty.",
+      details: { level: "gentle", landmark: "The bench inside the main gate", firstTimers: true, access: "Flat, mostly paved. No washroom on the loop." },
       cancellation: OPEN_CANCELLATION,
       attendeeIds: ["imran", "nila", "tara"],
       stages: [
@@ -99,6 +109,7 @@ function week(index: number): Plan[] {
           start: "06:30",
           end: "07:30",
           venue: "Demo lake gate, HSR Layout",
+          venueStatus: "open",
           cost: { kind: "free" },
           capacity: 10,
           taken: 5,
@@ -115,6 +126,7 @@ function week(index: number): Plan[] {
       hostId: "kavya",
       goodFor: "Families with children over five",
       bring: "A favourite game, if you have one unpacked.",
+      details: { level: "taught", landmark: "The notice board on the ground floor", firstTimers: true, access: "Step-free, with a lift." },
       cancellation: OPEN_CANCELLATION,
       attendeeIds: ["kavya", "farah"],
       stages: [
@@ -125,6 +137,7 @@ function week(index: number): Plan[] {
           start: "16:00",
           end: "18:00",
           venue: "Demo community room, Koramangala",
+          venueStatus: "booked",
           cost: { kind: "free" },
           capacity: 12,
           taken: 7,
@@ -141,6 +154,7 @@ function week(index: number): Plan[] {
       hostId: "kavya",
       goodFor: "Anyone who likes making things quietly",
       bring: "Clothes you don’t mind marking.",
+      details: { level: "taught", landmark: "The blue door beside the tailor", firstTimers: true, access: "First floor, stairs only." },
       cancellation: OPEN_CANCELLATION,
       attendeeIds: ["tara"],
       freePlaces: 1,
@@ -152,6 +166,7 @@ function week(index: number): Plan[] {
           start: "15:00",
           end: "17:00",
           venue: "Demo studio, Indiranagar",
+          venueStatus: "booked",
           cost: { kind: "price", amount: 900 },
           capacity: 8,
           taken: 5,
@@ -184,6 +199,46 @@ function week(index: number): Plan[] {
         },
       ],
     },
+    {
+      id: id("easy-badminton"),
+      title: "Easy badminton, then chai",
+      summary: "An hour of unhurried games, and chai next door for whoever wants to stay.",
+      interest: "badminton",
+      locality: "hsr",
+      format: "community",
+      hostId: "nila",
+      goodFor: "People who like a small, even game",
+      bring: "Non-marking shoes and a racket. There are two to borrow.",
+      details: { level: "mixed", landmark: "The ticket window by the main entrance", firstTimers: true },
+      cancellation: COURT_CANCELLATION,
+      attendeeIds: ["dev", "arjun"],
+      stages: [
+        {
+          id: id("easy-badminton-game"),
+          title: "Badminton",
+          date: on("2027-01-09"),
+          start: "17:00",
+          end: "18:00",
+          venue: "Demo indoor courts, HSR Layout",
+          venueStatus: "booked",
+          cost: { kind: "share", amount: 150 },
+          capacity: 6,
+          taken: 4,
+        },
+        {
+          id: id("easy-badminton-chai"),
+          title: "Chai",
+          date: on("2027-01-09"),
+          start: "18:15",
+          end: "19:00",
+          venue: "Demo chai stall, next to the courts",
+          venueStatus: "open",
+          cost: { kind: "venue", amount: 80 },
+          capacity: 8,
+          taken: 3,
+        },
+      ],
+    },
   ];
 }
 
@@ -202,6 +257,7 @@ export const OUTINGS: Outing[] = [
     cost: { kind: "free" },
     goodFor: "Clearing your head before work",
     tip: "Go at the same time twice and you will start to recognise people.",
+    opening: { week: everyDay(["05:30", "20:00"]) },
   },
   {
     id: "standing-coffee",
@@ -216,6 +272,8 @@ export const OUTINGS: Outing[] = [
     cost: { kind: "venue", amount: 40 },
     goodFor: "A first regular place",
     tip: "Order the same thing on your second visit.",
+    opening: { week: everyDay(["06:30", "11:00"], ["16:00", "20:00"]).map((hours, day) => (day === 1 ? [] : hours)) },
+    food: { cuisines: { list: ["karnataka"], evidence: "checked" }, diets: { vegetarian: "self-reported" } },
   },
   {
     id: "home-thali",
@@ -230,6 +288,7 @@ export const OUTINGS: Outing[] = [
     cost: { kind: "venue", amount: 180 },
     goodFor: "A proper meal on a slow Sunday",
     tip: "Ask for less rice at the start. You can always get more.",
+    opening: { week: everyDay(["12:00", "15:30"], ["19:00", "22:00"]) },
   },
   {
     id: "wall-practice",
@@ -257,6 +316,7 @@ export const OUTINGS: Outing[] = [
     cost: { kind: "free" },
     goodFor: "Getting to know your own neighbourhood",
     tip: "Take the second street back so it feels like a loop.",
+    opening: { week: everyDay(ALL_DAY) },
   },
   {
     id: "puzzle-table",
@@ -271,6 +331,54 @@ export const OUTINGS: Outing[] = [
     cost: { kind: "venue", amount: 90 },
     goodFor: "Being around people without having to talk",
     tip: "Come back midweek to see how far it has got.",
+    opening: { week: everyDay(["11:00", "20:00"]), exceptions: [{ date: "2027-01-16", hours: [], note: "closed for a private event" }] },
+  },
+  {
+    id: "rajasthani-plate",
+    scene: "thali",
+    title: "A Rajasthani plate for one",
+    summary: "Dal, baati and gatte on a small steel plate, with single seats along the wall.",
+    interest: "food",
+    locality: "indiranagar",
+    bestFrom: "12:30",
+    bestTo: "14:00",
+    minutes: 40,
+    cost: { kind: "venue", amount: 190 },
+    goodFor: "A taste of Rajasthan without a long drive",
+    tip: "Half plates are not on the board, but you can ask.",
+    opening: { week: everyDay(["12:00", "15:00"], ["19:00", "22:30"]).map((hours, day) => (day === 2 ? [] : hours)) },
+    food: { cuisines: { list: ["rajasthani"], evidence: "checked" }, diets: { vegetarian: "checked" } },
+  },
+  {
+    id: "corner-dosa",
+    title: "A corner dosa on the way home",
+    summary: "Crisp, quick and eaten standing up. The batter runs out by nine.",
+    interest: "food",
+    locality: "hsr",
+    bestFrom: "18:30",
+    bestTo: "20:00",
+    minutes: 25,
+    cost: { kind: "venue", amount: 120 },
+    goodFor: "An easy weekday supper",
+    tip: "Ask for the chutney on the side.",
+    opening: { week: everyDay(["17:00", "21:00"]) },
+    food: { cuisines: { list: ["karnataka"], evidence: "checked" }, diets: { vegetarian: "self-reported" } },
+  },
+  {
+    id: "two-coast-meals",
+    scene: "thali",
+    title: "Meals from two coasts",
+    summary: "Kerala on one side of the menu, coastal Karnataka on the other.",
+    interest: "food",
+    locality: "koramangala",
+    bestFrom: "13:00",
+    bestTo: "14:30",
+    minutes: 45,
+    cost: { kind: "venue", amount: 160 },
+    goodFor: "When you can’t decide between familiar and new",
+    tip: "Share the long tables. Nobody minds.",
+    opening: { week: everyDay(["12:00", "16:00"]) },
+    food: { cuisines: { list: ["kerala", "karnataka"], evidence: "self-reported" }, diets: { vegetarian: "no" } },
   },
 ];
 
@@ -290,7 +398,9 @@ export function initialState(): State {
     today: DEMO_START,
     time: "00:00",
     member: null,
-    preferences: { interest: null, locality: null, company: "any", budget: "any" },
+    preferences: NO_PREFERENCES,
+    search: null,
+    dismissed: [],
     saved: [],
     stages: {},
     released: {},

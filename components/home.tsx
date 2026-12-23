@@ -3,6 +3,8 @@
 import { ChatCircleDotsIcon } from "@phosphor-icons/react/dist/ssr/ChatCircleDots";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/ssr/HandHeart";
 import { HandWavingIcon } from "@phosphor-icons/react/dist/ssr/HandWaving";
+import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
+import { SunHorizonIcon } from "@phosphor-icons/react/dist/ssr/SunHorizon";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +12,7 @@ import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { demandTotals } from "@/lib/domain/demand";
 import { search } from "@/lib/domain/fit";
+import { forMood, MOODS, nextActions, type Action, type ActionKind, type Mood } from "@/lib/domain/next";
 import { ahead, keepsakes, totalOutings } from "@/lib/domain/progress";
 import { attendedPlans, findOuting, findPlan, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
@@ -25,6 +28,7 @@ import { InterestTiles } from "./interest-tiles";
 import { Loading } from "./loading";
 import { AheadCard, NextCard, PastCard } from "./plan-cards";
 import { OutingPreview, PlanPreview } from "./previews";
+import { formatMoment } from "./when";
 import { Scene } from "./scene";
 
 const FIRST_SHOWN = 6;
@@ -48,13 +52,21 @@ export function Home() {
   const found = search(state, state.preferences);
   const plans = found.plans.filter((plan) => !known.has(plan.id)).slice(0, 2);
   const outings = found.outings.filter((outing) => !known.has(outing.id)).slice(0, 3 - plans.length);
+  const shown = new Set((ideas.length ? ideas.map(({ plan, outing }) => (plan ?? outing)!) : [...plans, ...outings]).map(({ id }) => id));
+  // What to do next joins the page only where nothing on it says so already
+  const answering = toAnswer(state, been)?.id;
+  const { lead, more } = nextActions(state);
+  const guidance = [lead, ...more].filter(({ kind, item }) =>
+    !["upcoming", "returning", ...(next ? ["match", "help", "none"] : [])].includes(kind)
+    && !(kind === "recent" && item?.id === answering)
+    && !(kind === "match" && item && shown.has(item.id)));
   const saved = state.saved.flatMap((id) => {
     const plan = findPlan(state, id);
     const item = plan && isPast(state, plan) ? undefined : (plan ?? findOuting(state, id));
     return item ?? [];
   });
-  const waiting = <Waiting past={been} />;
-  const hasWaiting = waitingRows(state, been).length > 0;
+  const waiting = <Waiting past={been} guidance={guidance} />;
+  const hasWaiting = guidance.length + waitingRows(state, been).length > 0;
 
   return (
     <div className="page home">
@@ -78,7 +90,7 @@ export function Home() {
             <div className="first-words">
               <h2>{past.length ? "What would you enjoy next?" : "What would you enjoy first?"}</h2>
               <p>Pick one. You can go alone or with a few others, and nothing is booked until you say so.</p>
-              <InterestTiles value={null} onChange={(interest) => { if (interest) router.push(exploreHref({ ...state.preferences, interest })); }} />
+              <InterestTiles value={[]} onToggle={(interest) => router.push(exploreHref({ ...state.preferences, interests: [interest] }))} />
             </div>
           </section>
           {waiting}
@@ -117,7 +129,7 @@ export function Home() {
         <section>
           <h2>A few ideas for your week</h2>
           <p>Keep the ones you like. Nothing is booked until you say so.</p>
-          <ul className="previews">
+          <ByMood shown={shown}><ul className="previews">
             {ideas.map(({ plan, outing, date, reason }) => {
               const item = (plan ?? outing)!;
               return (
@@ -132,22 +144,23 @@ export function Home() {
                 </li>
               );
             })}
-          </ul>
+          </ul></ByMood>
           <Link className="text-link" href="/journey">Change or switch off suggestions</Link>
         </section>
       ) : (
         <section>
           <h2>{coming.length ? "If you have more time" : "A few places to start"}</h2>
-          <ul className="previews">
+          <ByMood shown={shown}><ul className="previews">
             {plans.map((plan) => <PlanPreview key={plan.id} plan={plan} />)}
             {outings.map((outing) => <OutingPreview key={outing.id} outing={outing} />)}
-          </ul>
+          </ul></ByMood>
           {plans.length + outings.length === 0 ? <p>Nothing matches your last filters. Changing the budget or company usually helps.</p> : null}
         </section>
       )}
       <div className="links">
         <Link href={exploreHref(state.preferences)}>See everything on Explore</Link>
         <Link href="/ask">Not sure? Talk it through</Link>
+        <Link href="/">Change what you’re looking for</Link>
       </div>
 
       {saved.length ? (
@@ -183,36 +196,80 @@ export function Home() {
   );
 }
 
-type Row = { key: string; icon: ReactNode; text: string; href: string; link: string; count?: number };
+/** Lives on this page only. How someone feels today isn’t saved anywhere. Choosing one puts a single idea above the list. */
+function ByMood({ shown, children }: { shown: ReadonlySet<string>; children: ReactNode }) {
+  const { state } = useFamilr();
+  const [mood, setMood] = useState<Mood | null>(null);
+  const idea = mood ? forMood(state, mood, shown) : null;
+  return (
+    <>
+      <div className="actions" role="group" aria-label="What feels right today? We don’t keep this.">
+        {(Object.keys(MOODS) as Mood[]).map((each) => <button key={each} type="button" className="button button-outline mood" aria-pressed={mood === each} onClick={() => setMood(mood === each ? null : each)}>{MOODS[each]}</button>)}
+      </div>
+      <div className="mood-ideas" aria-live="polite">
+        {!idea ? null : idea.item ? (
+          <ul className="previews">{"stages" in idea.item ? <PlanPreview plan={idea.item} /> : <OutingPreview outing={idea.item} />}</ul>
+        ) : (
+          <p>{idea.title} {idea.text} <Link href={idea.href}>{idea.link}</Link></p>
+        )}
+      </div>
+      {children}
+    </>
+  );
+}
+
+type Row = { key: string; icon: ReactNode; text: string; href: string; link: string; count?: number; putAway?: string };
 const WAITING_SHOWN = 4;
+
+const toAnswer = (state: State, past: Plan[]) => past.find((plan) => !state.reconnections[plan.id] && peopleAt(state, plan).length > 0);
 
 /** Things only the member can answer, most personal first */
 function waitingRows(state: State, past: Plan[]): Row[] {
   const { social } = state;
-  const toAnswer = past.find((plan) => !state.reconnections[plan.id] && peopleAt(state, plan).length > 0);
+  const answer = toAnswer(state, past);
   const icon = { size: 24, weight: "duotone" as const, "aria-hidden": true };
   return [
-    ...(toAnswer ? [{ key: "answer", icon: <HandWavingIcon {...icon} />, text: `How was ${lowerFirst(toAnswer.title)}? You can say privately who you’d meet again.`, href: `/plans/${toAnswer.id}`, link: "Answer or skip" }] : []),
+    ...(answer ? [{ key: "answer", icon: <HandWavingIcon {...icon} />, text: `How was ${lowerFirst(answer.title)}? You can say privately who you’d meet again.`, href: `/plans/${answer.id}`, link: "Answer or skip" }] : []),
     ...social.requests.filter(({ role, status }) => role === "asker" && status === "offered").map((request) => ({ key: request.id, icon: <HandHeartIcon {...icon} />, text: "", href: "/buddy", link: `${request.person?.name} has offered to help you` })),
     ...social.circles.filter(({ status }) => status === "invited").map((circle) => ({ key: circle.id, icon: <UsersThreeIcon {...icon} />, text: "", href: "/circles", link: `You’re invited to ${circle.name}` })),
     ...openThreads(state).filter(({ key }) => social.unread[key]).map(({ key, title }) => ({ key, icon: <ChatCircleDotsIcon {...icon} />, text: "", href: `/talk/${key}`, link: title, count: social.unread[key] })),
   ];
 }
 
-function Waiting({ past }: { past: Plan[] }) {
-  const { state } = useFamilr();
+const NEXT_ICONS: Record<ActionKind, typeof HandHeartIcon> = {
+  change: HourglassMediumIcon, upcoming: HourglassMediumIcon, recent: HandWavingIcon, returning: HandWavingIcon,
+  match: SunHorizonIcon, related: SunHorizonIcon, none: SunHorizonIcon, help: HandHeartIcon,
+};
+
+function Waiting({ past, guidance }: { past: Plan[]; guidance: Action[] }) {
+  const { state, actions } = useFamilr();
   const [all, setAll] = useState(false);
-  const rows = waitingRows(state, past);
+  const theirs = waitingRows(state, past);
+  const added = (kinds: Action[]): Row[] => kinds.map(({ key, kind, title, text, href, link, deadline, dismissible }) => {
+    const Icon = NEXT_ICONS[kind];
+    return { key, href, link, icon: <Icon size={24} weight="duotone" aria-hidden />, text: `${/[?!.]$/.test(title) ? title : `${title}.`} ${text}${deadline ? ` Yours until ${formatMoment(deadline)}.` : ""}`, ...(dismissible ? { putAway: title } : {}) };
+  });
+  // Something that runs out goes first. The rest never pushes what someone is waiting on out of sight.
+  const rows = [...added(guidance.filter(({ kind }) => kind === "change")), ...(all ? theirs : theirs.slice(0, WAITING_SHOWN)), ...added(guidance.filter(({ kind }) => kind !== "change"))];
   if (!rows.length) return null;
+  const waits = theirs.length > 0 || guidance.some(({ kind }) => ["change", "recent", "related"].includes(kind));
   return (
     <section className="waiting">
-      <h2>Waiting for you</h2>
+      <h2>{waits ? "Waiting for you" : "A good next step"}</h2>
       <ul>
-        {(all ? rows : rows.slice(0, WAITING_SHOWN)).map(({ key, icon, text, href, link, count }) => (
-          <li key={key}>{icon}<div>{text ? <p>{text}</p> : null}<Link href={href}>{link}</Link>{count ? <span className="count">{count} new</span> : null}</div></li>
+        {rows.map(({ key, icon, text, href, link, count, putAway }) => (
+          <li key={key}>
+            {icon}
+            <div>
+              {text ? <p>{text}</p> : null}
+              <Link href={href}>{link}</Link>
+              {count ? <span className="count">{count} new</span> : null}
+              {putAway ? <button type="button" className="button button-quiet" aria-label={`Not now: ${putAway}`} onClick={() => actions.run({ type: "dismiss", key })}>Not now</button> : null}
+            </div>
+          </li>
         ))}
       </ul>
-      {rows.length > WAITING_SHOWN && !all ? <button type="button" className="button button-quiet" onClick={() => setAll(true)}>Show all {rows.length}</button> : null}
+      {theirs.length > WAITING_SHOWN && !all ? <button type="button" className="button button-quiet" onClick={() => setAll(true)}>Show all {theirs.length}</button> : null}
     </section>
   );
 }

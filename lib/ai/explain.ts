@@ -3,7 +3,7 @@ import { initialState } from "@/lib/demo/catalogue";
 import { explainFit } from "@/lib/domain/fit";
 import { findOuting, findPlan } from "@/lib/domain/selectors";
 import { formatDate, formatRange } from "@/lib/domain/time";
-import { BUDGETS, COMPANY, INTERESTS, LOCALITIES, type Cost, type Preferences } from "@/lib/domain/types";
+import { AVAILABILITY, BUDGETS, COMPANY, INTERESTS, LOCALITIES, NO_PREFERENCES, type Cost, type Preferences } from "@/lib/domain/types";
 
 export type Explanation = { suits: string; consider: string };
 export type ExplainRequest = { planId: string; preferences: Preferences };
@@ -31,19 +31,20 @@ const SCHEMA = {
 
 const isKey = (options: object, value: unknown) => typeof value === "string" && Object.hasOwn(options, value);
 
-/** Only known plans and fixed choices get through, so no visitor text ever reaches the model. */
+/** Only known plans and fixed choices get through, so no visitor text ever reaches the model. Food and dietary choices never leave the browser. */
 export function parseRequest(body: unknown): ExplainRequest | null {
   if (typeof body !== "object" || body === null) return null;
   const { planId, preferences } = body as Record<string, unknown>;
   if (typeof planId !== "string" || !findItem(planId)) return null;
   if (typeof preferences !== "object" || preferences === null) return null;
-  const { interest, locality, company, budget } = preferences as Record<string, unknown>;
+  const { interests, locality, company, budget, availability } = preferences as Record<string, unknown>;
   const valid =
-    (interest === null || isKey(INTERESTS, interest)) &&
+    Array.isArray(interests) && interests.length <= Object.keys(INTERESTS).length && interests.every((interest) => isKey(INTERESTS, interest)) &&
     (locality === null || isKey(LOCALITIES, locality)) &&
     isKey(COMPANY, company) &&
+    isKey(AVAILABILITY, availability) &&
     isKey(BUDGETS, budget);
-  return valid ? { planId, preferences: { interest, locality, company, budget } as Preferences } : null;
+  return valid ? { planId, preferences: { ...NO_PREFERENCES, interests, locality, company, budget, availability } as Preferences } : null;
 }
 
 const findItem = (id: string) => findPlan(initialState(), id) ?? findOuting(initialState(), id);
@@ -59,13 +60,13 @@ function factsFor({ planId, preferences }: ExplainRequest): string {
           (stage, index) =>
             `${index ? "Optional part" : "Main part"}: ${stage.title}, ${formatDate(stage.date)}, ${formatRange(stage.start, stage.end)}, ${describeCost(stage.cost)}, up to ${stage.capacity} people`,
         )
-      : [`On your own, any day, best ${formatRange(item.bestFrom, item.bestTo)}, about ${item.minutes} minutes, ${describeCost(item.cost)}`];
+      : [`On your own, best ${formatRange(item.bestFrom, item.bestTo)}, about ${item.minutes} minutes, ${describeCost(item.cost)}`];
   const rules = explainFit(initialState(), preferences, item);
   return [
     `Activity: ${item.title}. ${item.summary}`,
     `Area: ${LOCALITIES[item.locality]}. Good for: ${item.goodFor}.`,
     ...details,
-    `They chose: activity ${preferences.interest ? INTERESTS[preferences.interest] : "not chosen"}; area ${preferences.locality ? LOCALITIES[preferences.locality] : "not chosen"}; company ${COMPANY[preferences.company]}; budget ${BUDGETS[preferences.budget]}.`,
+    `They chose: activity ${preferences.interests.map((interest) => INTERESTS[interest]).join(" or ") || "not chosen"}; area ${preferences.locality ? LOCALITIES[preferences.locality] : "not chosen"}; company ${COMPANY[preferences.company]}; budget ${BUDGETS[preferences.budget]}.`,
     `Checked reasons it fits: ${rules.suits.join(" ") || "none"}`,
   ].join("\n");
 }

@@ -1,4 +1,6 @@
 import { explainFit, goodForLine, search } from "./fit";
+import { canGo } from "./opening";
+import { repeatHref } from "./repeat";
 import { attendedPlans, findOuting, isPast, seatsLeft, upcomingPlans } from "./selectors";
 import { CHALLENGES } from "./social-types";
 import { addDays } from "./time";
@@ -34,9 +36,9 @@ export function suggestWeek(state: State): Suggestion[] {
   const days = freeDays(state);
   const planned = new Set(state.social.intentions.map(({ outingId }) => outingId));
   const until = addDays(state.today, DAYS);
-  const { plans, outings } = search(state, state.preferences);
+  const { plans, outings, alone } = search(state, state.preferences);
   const ideas: Suggestion[] = [];
-  const openDay = (outing: Outing) => days.find((day) => weekday(day) !== outing.place?.closedOn);
+  const openDay = (outing: Outing) => days.find((day) => canGo(outing, day, state));
   const take = (day: string) => days.splice(days.indexOf(day), 1);
 
   const again = Object.entries(state.visits).filter(([id]) => !planned.has(id)).sort((a, b) => b[1].length - a[1].length)[0];
@@ -54,7 +56,7 @@ export function suggestWeek(state: State): Suggestion[] {
     take(plan.stages[0].date);
     ideas.push({ plan, date: plan.stages[0].date, reason: explainFit(state, state.preferences, plan).suits[0] ?? goodForLine(plan) ?? `${INTERESTS[plan.interest]}, which you enjoy.` });
   }
-  const outing = outings.find((each) => !state.visits[each.id] && !planned.has(each.id) && openDay(each));
+  const outing = [...outings, ...alone].find((each) => !state.visits[each.id] && !planned.has(each.id) && openDay(each));
   if (outing) ideas.push({ outing, date: openDay(outing)!, reason: explainFit(state, state.preferences, outing).suits[0] ?? "Nothing to book and nobody to meet." });
   return ideas;
 }
@@ -63,7 +65,7 @@ export function suggestWeek(state: State): Suggestion[] {
 export function quietSince(state: State): { title: string; href: string } | null {
   if (!state.social.settings.suggestions || thisWeek(state).length) return null;
   const past = [
-    ...attendedPlans(state).map((plan) => ({ date: plan.stages[0].date, title: plan.title, href: `/create?repeat=${plan.id}` })),
+    ...attendedPlans(state).map((plan) => ({ date: plan.stages[0].date, title: plan.title, href: repeatHref(state, plan) })),
     ...Object.entries(state.visits).flatMap(([id, dates]) => { const outing = findOuting(state, id); return outing ? [{ date: dates.at(-1)!, title: outing.title, href: `/plans/${id}` }] : []; }),
   ].sort((a, b) => b.date.localeCompare(a.date))[0];
   return past && past.date < addDays(state.today, -QUIET_DAYS) ? past : null;

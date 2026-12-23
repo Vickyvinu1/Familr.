@@ -1,14 +1,18 @@
 import { DEMO_END } from "@/lib/demo/catalogue";
 import { mutualChoices } from "@/lib/demo/people";
+import { looksPrivate, tidyDetails } from "./details";
 import { attended, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIsPast } from "./selectors";
+import { amountOf } from "./fit";
 import { advanceSocial, settle, socialTransition } from "./social";
 import { addDays, nextWeekday } from "./time";
-import type { Command, Plan, PlanDraft, Result, Stage, StageStatus, State } from "./types";
+import type { Command, Plan, PlanDraft, Result, Seen, Stage, StageStatus, State } from "./types";
 
 const fail = (message: string, field?: string): Result => ({ ok: false, error: { message, field } });
 const done = (state: State): Result => ({ ok: true, state });
 
-const GUEST_COMMANDS = new Set<Command["type"]>(["register", "set-preferences", "demo-advance", "demo-release-place"]);
+/** Kept on the visitor’s own device, so nobody has to join first */
+export const LOCAL_COMMANDS: ReadonlySet<Command["type"]> = new Set(["set-preferences", "set-search", "dismiss"] as const);
+export const GUEST_COMMANDS: ReadonlySet<Command["type"]> = new Set([...LOCAL_COMMANDS, "register", "demo-advance", "demo-release-place"] as const);
 
 /** The one place where state changes. A failed command leaves the state untouched. */
 export function transition(state: State, command: Command): Result {
@@ -23,7 +27,11 @@ export function transition(state: State, command: Command): Result {
       return done({ ...state, member: { name } });
     }
     case "set-preferences":
-      return done({ ...state, preferences: command.preferences });
+      return done({ ...state, preferences: command.preferences, search: null });
+    case "set-search":
+      return done({ ...state, search: command.preferences });
+    case "dismiss":
+      return done({ ...state, dismissed: [...new Set([...(state.dismissed ?? []), command.key])].slice(-100) });
     case "toggle-saved": {
       if (!findPlan(state, command.id) && !findOuting(state, command.id)) return fail("We couldn’t find that.");
       const saved = state.saved.includes(command.id)
@@ -49,7 +57,7 @@ export function transition(state: State, command: Command): Result {
       return done({ ...next, released: { ...state.released, [command.stageId]: released } });
     }
     case "confirm":
-      return confirm(state, command.stageIds, command.free ?? false);
+      return confirm(state, command.stageIds, command.free ?? false, command.seen ?? []);
     case "cancel-place": {
       const found = openStage(state, command.stageId);
       if ("ok" in found) return found;
@@ -130,8 +138,19 @@ const withReconnection = (state: State, planId: string, mutualIds: string[], ski
   reconnections: { ...state.reconnections, [planId]: { mutualIds, skipped } },
 });
 
-function confirm(state: State, stageIds: string[], free: boolean): Result {
+/** A yes was to a time and a cost. If either is different now, it has to be asked again. */
+export function changedSince(state: State, seen: Seen[]): Stage | undefined {
+  for (const { stageId, date, start, cost } of seen) {
+    const stage = findStage(state, stageId)?.stage;
+    if (stage && (stage.date !== date || stage.start !== start || stage.cost.kind !== cost.kind || amountOf(stage.cost) !== amountOf(cost))) return stage;
+  }
+  return undefined;
+}
+
+function confirm(state: State, stageIds: string[], free: boolean, seen: Seen[]): Result {
   if (stageIds.length === 0) return fail("Choose at least one part to join.");
+  const changed = changedSince(state, seen);
+  if (changed) return fail(`The time or cost of ${changed.title.toLowerCase()} has changed, so nothing was booked. Check it, then join again.`);
   let next = state;
   for (const id of stageIds) {
     if (isHeld(state.stages[id])) continue;
@@ -164,6 +183,7 @@ function advance(state: State): Result {
 
 function draftProblem(state: State, draft: PlanDraft): Result | null {
   if (!draft.title.trim() || draft.title.length > 80) return fail("Give the plan a title of up to 80 characters.", "title");
+  if (looksPrivate(draft.details?.landmark ?? "")) return fail("Choose a public landmark. Everyone can read this, so never a home address.", "landmark");
   const paid = draft.format === "paid";
   if (paid && state.social.creator?.status !== "approved") return fail("Paid experiences need a verified creator.", "format");
   if (paid && !state.social.paidOpen) return fail("Paid experiences aren’t open yet. We’ll let creators know.", "format");
@@ -181,6 +201,7 @@ function draftProblem(state: State, draft: PlanDraft): Result | null {
       return fail("Start this after the first part ends.", at("start"));
     }
     if (!stage.venue.trim()) return fail("Say where to meet.", at("venue"));
+    if (looksPrivate(stage.venue)) return fail("Choose a public place. Everyone can read this, so never a home address.", at("venue"));
     if (!Number.isInteger(stage.capacity) || stage.capacity < 2 || stage.capacity > 20) {
       return fail("Choose between 2 and 20 people, including you.", at("capacity"));
     }
@@ -224,6 +245,7 @@ function publishOnce(state: State, draft: PlanDraft): Result {
     venue: stage.venue.trim(),
     taken: 0,
   }));
+  const details = tidyDetails(draft.details);
   const plan: Plan = {
     id,
     title,
@@ -232,8 +254,9 @@ function publishOnce(state: State, draft: PlanDraft): Result {
     locality: draft.locality,
     format: draft.format,
     hostId: "you",
-    goodFor: "Anyone who’d enjoy it",
-    bring: "Agree the details with your group.",
+    goodFor: "",
+    bring: details.bring ?? "",
+    details,
     cancellation: "Cancel any time before it starts so someone else can have the place.",
     attendeeIds: [],
     stages: [head!, ...rest],

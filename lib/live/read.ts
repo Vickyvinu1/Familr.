@@ -1,4 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PlanDetails, VenueStatus } from "@/lib/domain/details";
+import type { FoodTags } from "@/lib/domain/food";
+import type { Opening } from "@/lib/domain/opening";
 import type { Social } from "@/lib/domain/social-types";
 import {
   INTERESTS, LOCALITIES,
@@ -18,11 +21,11 @@ export const toInstant = (date: string, time: string) => `${date}T${time}:00+05:
 
 type CostRow = { cost_kind: Cost["kind"]; amount_rupees: number };
 type StageRow = CostRow & {
-  id: number; position: number; title: string; starts_at: string; ends_at: string; venue: string; capacity: number; places_left: number;
+  id: number; position: number; title: string; starts_at: string; ends_at: string; venue: string; capacity: number; places_left: number; venue_status?: VenueStatus | null;
 };
 type PlanRow = {
   id: number; host_id: string; title: string; summary: string; interest: Interest; locality: Locality;
-  format: Plan["format"]; cancelled_at: string | null; circle_id: number | null; free_places_left: number; stages: StageRow[];
+  format: Plan["format"]; cancelled_at: string | null; details?: PlanDetails | null; circle_id: number | null; free_places_left: number; stages: StageRow[];
 };
 type PlaceRow = {
   stage_id: number; status: "waitlisted" | "offered" | "confirmed" | "cancelled"; offer_expires_at: string | null; stages: { plan_id: number } | null;
@@ -31,6 +34,7 @@ type OutingRow = CostRow & {
   id: string; title: string; summary: string; interest: Interest; locality: Locality; scene: OutingScene | null;
   best_from: string; best_to: string; minutes: number; good_for: string; tip: string;
   address: string; hours: string; closed_on: number | null; source_name: string; source_url: string; checked_on: string | null;
+  opening?: Opening | null; food?: FoodTags | null;
 };
 type ReconnectionRow = {
   plan_id: number; skipped: boolean; person_id: string | null; first_name: string | null;
@@ -123,6 +127,7 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
     return {
       id: String(row.id), title: row.title, date: start.date, start: start.time, end: end.time, venue: row.venue,
       cost: toCost(row), capacity: row.capacity, taken: row.capacity - row.places_left - (holds ? 1 : 0),
+      ...(row.venue_status ? { venueStatus: row.venue_status } : {}),
     };
   };
 
@@ -143,8 +148,9 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       id: String(row.id), title: row.title,
       summary: hosting ? "You’re hosting this one." : row.summary || `${INTERESTS[row.interest]} in ${LOCALITIES[row.locality]}, open to anyone on familr.`,
       interest: row.interest, locality: row.locality, format: row.format, hostId: hosting ? "you" : row.host_id,
-      goodFor: "Anyone who’d enjoy it",
-      bring: "Agree the details with your group.",
+      goodFor: "",
+      bring: row.details?.bring ?? "",
+      ...(row.details ? { details: row.details } : {}),
       cancellation: "Cancel any time before it starts so someone else can have the place.",
       attendeeIds: rows.people.flatMap((person) => (person.plan_id === row.id ? person.member_id : [])),
       stages: [toStage(first), ...rest.map(toStage)],
@@ -190,6 +196,7 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       ...(row.scene ? { scene: row.scene } : {}),
       bestFrom: row.best_from.slice(0, 5), bestTo: row.best_to.slice(0, 5), minutes: row.minutes,
       cost: toCost(row), goodFor: row.good_for, tip: row.tip,
+      ...(row.opening ? { opening: row.opening } : {}), ...(row.food ? { food: row.food } : {}),
       ...(row.checked_on ? { place: { address: row.address, hours: row.hours, closedOn: row.closed_on, source: { name: row.source_name, url: row.source_url }, checkedOn: row.checked_on } } : {}),
     })),
     people,

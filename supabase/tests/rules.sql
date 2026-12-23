@@ -182,7 +182,7 @@ select test.is((select count(*) from public.visits) + (select count(*) from publ
 reset role;
 select test.is((
   select count(*) from pg_proc where pronamespace::regnamespace::text in ('public', 'private') and has_function_privilege('anon', oid, 'execute')
-), 6::bigint, 'guests can call nothing but the counts of places left and what guests may read');
+), 9::bigint, 'guests can call nothing but the counts of places left, what guests may read, whether a plan is listed and the measurement that starts off');
 select test.is((select count(*) from pg_tables where schemaname in ('public', 'private') and not rowsecurity), 0::bigint, 'every table has row security');
 select test.is((
   select count(*) from pg_constraint c

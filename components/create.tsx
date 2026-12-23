@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { demandTotals, SLOTS } from "@/lib/domain/demand";
+import { LEVELS, levelText, VENUE_STATUS } from "@/lib/domain/details";
+import { CUISINES } from "@/lib/domain/food";
 import { attended, byStart, findPlan } from "@/lib/domain/selectors";
 import { formatDate, formatRange } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
-import { INTERESTS, LOCALITIES, type Cost, type Failure, type Plan, type State } from "@/lib/domain/types";
-import { blankForm, breakfastAfter, repeatForm, toDraft, type PlanForm, type StageForm } from "@/lib/plan-form";
+import { INTERESTS, LOCALITIES, type Cost, type Failure, type Plan, type PlanDraft, type State } from "@/lib/domain/types";
+import { blankForm, breakfastAfter, repeatForm, toDraft, type DetailsForm, type PlanForm, type StageForm } from "@/lib/plan-form";
 import { INTEREST_SCENES, sceneFor } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { SelectField, TextField } from "./fields";
@@ -85,9 +87,10 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
           {draft.stages.map((stage, index) => (
             <div key={index} className="stage">
               <h3>{stage.title}{index ? " (optional)" : ""}</h3>
-              <p>{formatDate(stage.date)}, {formatRange(stage.start, stage.end)}<br />{stage.venue}<br />{costText(stage.cost)}<br />Up to {stage.capacity} people, including you{draft.freePlaces ? `, with ${draft.freePlaces} free` : ""}</p>
+              <p>{formatDate(stage.date)}, {formatRange(stage.start, stage.end)}<br />{stage.venue}<br />{stage.venueStatus ? VENUE_STATUS[stage.venueStatus] : "You haven’t said if the venue is booked"}<br />{costText(stage.cost)}<br />Up to {stage.capacity} people, including you{draft.freePlaces ? `, with ${draft.freePlaces} free` : ""}</p>
             </div>
           ))}
+          <DetailsPreview draft={draft} />
           {weeks > 1 ? <p>Repeats every week, {weeks} times in all. People join each one separately.</p> : null}
         </section>
         <p>{circle ? `Only people in ${circle.name} can see this plan.` : meta.live ? "Anyone can see this plan on Explore. Your first name is shown to members only." : "Members will see your first name and this plan on Explore. In this prototype it stays in your browser."}</p>
@@ -151,6 +154,7 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
         ) : (
           <button type="button" className="button button-outline" onClick={() => set({ second: breakfastAfter(form.first) })}>Add an optional second part</button>
         )}
+        <ForFirstTimers interest={form.interest} value={form.details} error={error} onChange={(details) => set({ details })} />
         <div className="field-row">
           <SelectField label="Repeat it" value={form.weeks} options={WEEKS} onChange={(value) => value && set({ weeks: value })} hint="All dates have to fall in the next four weeks." />
           {form.format === "paid" ? <TextField label="Free places to give away" path="freePlaces" inputMode="numeric" error={error} value={form.freePlaces} onValue={(freePlaces) => set({ freePlaces })} hint="For people the price would keep away." /> : null}
@@ -180,7 +184,8 @@ function StageFields({ index, paid, stage, error, onChange }: StageFieldsProps) 
         <TextField label="Starts" type="time" {...text("start")} />
         <TextField label="Ends" type="time" {...text("end")} />
       </div>
-      <TextField label="Where to meet" {...text("venue")} maxLength={80} placeholder="The main gate, near the ticket window…" hint="Choose a public place." />
+      <TextField label="Where to meet" {...text("venue")} maxLength={80} placeholder="The main gate, near the ticket window…" hint="Choose a public place, never a home address." />
+      <SelectField label="Is it booked?" value={stage.venueStatus} options={VENUE_STATUS} empty="I’ll say later" onChange={(venueStatus) => onChange({ ...stage, venueStatus })} />
       <div className="field-row">
         {paid ? null : <SelectField label="Cost" value={stage.costKind as keyof typeof COST_KINDS} options={COST_KINDS} onChange={(value) => value && onChange({ ...stage, costKind: value })} />}
         {!paid && stage.costKind === "free" ? null : (
@@ -190,6 +195,37 @@ function StageFields({ index, paid, stage, error, onChange }: StageFieldsProps) 
       </div>
     </fieldset>
   );
+}
+
+const FIRST_TIMERS = { yes: "New people are welcome", no: "Better with some experience" };
+
+function ForFirstTimers({ interest, value, error, onChange }: { interest: PlanForm["interest"]; value: DetailsForm; error: Failure | null; onChange: (value: DetailsForm) => void }) {
+  const levels = LEVELS[interest];
+  const text = (name: "bring" | "landmark" | "access") => ({ path: name, error, value: value[name], maxLength: 120, onValue: (next: string) => onChange({ ...value, [name]: next }) });
+  return (
+    <details className="more-choices" open={["bring", "landmark", "access"].includes(error?.field ?? "") || undefined}>
+      <summary>Help someone new decide</summary>
+      <div className="stack">
+        <p className="hint">All optional. Whatever you leave out shows as “not said yet”.</p>
+        <div className="field-row">
+          {levels ? <SelectField label={levels.label} value={levels.options[value.level] ? value.level : ""} options={levels.options} empty="Not said yet" onChange={(level) => onChange({ ...value, level })} /> : null}
+          {interest === "food" ? <SelectField label="Cuisine" value={value.cuisine} options={CUISINES} empty="Not said yet" onChange={(cuisine) => onChange({ ...value, cuisine })} /> : null}
+          <SelectField label="First-timers" value={value.firstTimers} options={FIRST_TIMERS} empty="Not said yet" onChange={(firstTimers) => onChange({ ...value, firstTimers })} />
+        </div>
+        <TextField label="What to bring" {...text("bring")} placeholder={interest === "badminton" ? "Non-marking shoes. I have two spare rackets…" : "Water and comfortable shoes…"} />
+        <TextField label="How to find you" {...text("landmark")} placeholder="By the notice board, in a green cap…" hint="A public landmark, never a home address." />
+        <TextField label="Getting in" {...text("access")} placeholder="Ground floor, one small step…" hint="Steps, lifts, washrooms, noise." />
+      </div>
+    </details>
+  );
+}
+
+function DetailsPreview({ draft: { interest, details = {} } }: { draft: PlanDraft }) {
+  const facts = [
+    levelText(interest, details), details.cuisine ? CUISINES[details.cuisine] : "", details.firstTimers === undefined ? "" : details.firstTimers ? FIRST_TIMERS.yes : FIRST_TIMERS.no,
+    details.bring ? `Bring: ${details.bring}` : "", details.landmark ? `Look for: ${details.landmark}` : "", details.access ? `Getting in: ${details.access}` : "",
+  ].filter(Boolean);
+  return facts.length ? <ul>{facts.map((fact) => <li key={fact}>{fact}</li>)}</ul> : <p className="muted">You haven’t added anything for first-timers. People will see “not said yet”.</p>;
 }
 
 type DemandProps = { onUse: (interest: keyof typeof INTERESTS, locality: keyof typeof LOCALITIES, slot: keyof typeof SLOTS) => void };

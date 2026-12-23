@@ -7,6 +7,7 @@ import { NotePencilIcon } from "@phosphor-icons/react/dist/ssr/NotePencil";
 import Link from "next/link";
 import { useState } from "react";
 import { SLOTS } from "@/lib/domain/demand";
+import { lookingFor } from "@/lib/domain/fit";
 import { BUDDY_TOPICS, type BuddyRequest, type BuddyTopic } from "@/lib/domain/social-types";
 import { LOCALITIES, type Locality, type Slot } from "@/lib/domain/types";
 import { ConfirmButton } from "./confirm-button";
@@ -150,7 +151,7 @@ function Helping({ request }: { request: BuddyRequest }) {
 function Ask() {
   const { state, actions } = useFamilr();
   const [topic, setTopic] = useState<BuddyTopic>("everyday");
-  const [locality, setLocality] = useState<Locality>(state.preferences.locality ?? "hsr");
+  const [locality, setLocality] = useState<Locality>(lookingFor(state).locality ?? "hsr");
   const [slot, setSlot] = useState<Slot>("saturday-morning");
   const [details, setDetails] = useState("");
   return (

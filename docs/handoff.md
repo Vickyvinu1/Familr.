@@ -72,6 +72,23 @@ The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is i
 
 **Before real users:** a custom email sender, at least one person on the safety team (added by hand to `private.staff`), a way to check buddies and creators, partners for the benefits list, a visit to each place, age checks beyond a tick box, and data retention. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
 
+## F01–F10 decisions, 23 December 2026
+
+Status, evidence and release steps are in [the tracker](f01-f10-progress.md).
+
+- **Made-up plans stay on the live version.** Vinayak was asked and chose to leave them as they are. The switch `demo_plans_open` keeps that when the database is updated. It covers plans and joining. Made-up communities, posts and buddies are only cleared by `remove.sql`.
+- **Origin is recorded, never guessed.** A plan is a member’s, a demo or waiting for review. Existing rows are marked from the sample ledger and the mark on made-up accounts, not from words such as “Sample”.
+- **The live version is public**, also by Vinayak’s choice. This replaces the earlier note that it stays private until samples are removed.
+- **Explore never loosens a choice on its own.** Other areas, other company and higher budgets are buttons that say what they change. Repeated reasons became one line of facts.
+- **Opening days and best times are separate.** Unknown hours say “Check hours before going”. A plan that lands on a closed day is flagged and never moved.
+- **The current search isn’t the profile.** Changing one filter on Explore keeps what someone said when they started.
+- **Food choices never leave the browser**, not in links, the AI request or measuring. A diet is strict. A place we know too little about is listed under “Check these first”.
+- **The live screens keep every element.** Vinayak asked for this on 23 December 2026 before the release. New parts go inside or after what’s there, never in place of it. Home’s order is unchanged: anything new to do joins the “Waiting for you” list, below what someone is already waiting on unless it runs out. Compare with the live version, on the same data, before each release.
+- **Host details are optional**, and gaps read as “The host hasn’t said yet”. Text that looks like a home address is refused.
+- **Joining is checked against what the person saw.** If the price or time has changed, nothing is booked until they press again.
+- **What someone was doing survives sign-in in a new tab**, for an hour, and is used once.
+- **Measuring needs two switches and the member’s yes.** All are off. No outside tracker.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |

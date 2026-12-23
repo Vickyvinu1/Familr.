@@ -1,4 +1,5 @@
 import { formatRupees } from "./fit";
+import { openDays } from "./opening";
 import { allPlans, isPast, seatsLeft } from "./selectors";
 import { formatRange, formatShortDate } from "./time";
 import { INTERESTS, LOCALITIES, type Cost, type Interest, type Locality, type State } from "./types";
@@ -29,7 +30,7 @@ export function candidates(state: State): Candidate[] {
     })),
     ...state.outings.map((outing) => ({
       id: `outing-${outing.id}`, href: `/plans/${outing.id}`, title: outing.title,
-      facts: `Alone, any day. ${INTERESTS[outing.interest]}, ${LOCALITIES[outing.locality]}, best ${formatRange(outing.bestFrom, outing.bestTo)}, ${cost(outing.cost)}${outing.place ? `, open ${outing.place.hours}` : ""}. ${outing.summary}`,
+      facts: `Alone. ${INTERESTS[outing.interest]}, ${LOCALITIES[outing.locality]}, best ${formatRange(outing.bestFrom, outing.bestTo)}, ${cost(outing.cost)}. ${openDays(outing)}. ${outing.summary}`,
     })),
     ...state.social.communities.map((community) => ({ id: `community-${community.id}`, href: `/community/${community.id}`, title: community.name, facts: `A community to ask in. ${community.about}` })),
     { id: "buddy", href: "/buddy", title: "Ask for a City Buddy", facts: "A volunteer who helps with one practical thing, for free." },

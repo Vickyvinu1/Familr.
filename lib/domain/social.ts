@@ -1,3 +1,4 @@
+import { dayStatus, dayText } from "./opening";
 import { DEMO_BUDDY, DEMO_REQUESTS, REQUEST_PEOPLE } from "@/lib/demo/social";
 import { attended, attendedPlans, connections, findOuting, findPlan, isPast, stageIsPast } from "./selectors";
 import { RULES, type Award, type AwardKind, type DeskItem, type Message, type Post, type Social, type SocialCommand } from "./social-types";
@@ -240,8 +241,10 @@ export function socialTransition(state: State, command: SocialCommand): Result {
     case "dispute-absence":
       return done({ absences: social.absences.filter((id) => id !== command.planId) });
     case "plan-outing": {
-      if (!findOuting(state, command.outingId)) return fail("We couldn’t find that.");
+      const outing = findOuting(state, command.outingId);
+      if (!outing) return fail("We couldn’t find that.");
       if (command.date < state.today || command.date > addDays(state.today, 28)) return fail("Choose a date in the next four weeks.");
+      if (dayStatus(outing, command.date).status === "closed") return fail(`${dayText(outing, command.date)} Choose another day.`);
       if (social.intentions.some((each) => each.outingId === command.outingId && each.date === command.date)) return { ok: true, state };
       return done({ intentions: [...social.intentions, { outingId: command.outingId, date: command.date }].sort((a, b) => a.date.localeCompare(b.date)) });
     }

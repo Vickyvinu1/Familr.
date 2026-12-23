@@ -81,6 +81,8 @@ begin
   create schema samples;
   create table samples.added (kind text not null, id text not null, primary key (kind, id));
   alter table samples.added enable row level security;
+  -- Their plans can’t be joined otherwise. remove.sql turns this off again.
+  update private.switches set is_on = true where name = 'demo_plans_open';
 
   -- People
   create temp table sample_people on commit drop as select * from (values
@@ -424,6 +426,9 @@ begin
   update private.awards set credits_left = 0 where id in (
     select awards.id from private.awards join samples.added on added.kind = 'award' and added.id = awards.id::text where credits > 0 and awarded_on < private.today() - 20 order by awarded_on limit 3);
 end $$;
+
+-- Plans in the member’s own name that never happened
+update public.plans set origin = 'demo' where id::text in (select id from samples.added where kind = 'plan');
 
 select (select count(*) from auth.users where raw_app_meta_data ->> 'sample' = 'true') as people, (select count(*) from public.plans join auth.users on users.id = host_id where raw_app_meta_data ->> 'sample' = 'true') as plans,
   (select count(*) from private.posts) as posts, (select count(*) from private.buddies) as buddies;

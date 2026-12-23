@@ -16,6 +16,11 @@ test("no matches still leads somewhere", async ({ page }) => {
   await page.goto("/explore?interest=badminton&budget=free");
   await expect(page.getByRole("heading", { name: "Nothing matches all of that yet" })).toBeVisible();
   await expectSound(page);
+  // Nobody said where, so it asks instead of guessing
+  await page.getByRole("button", { name: "Tell hosts" }).click();
+  await expect(page.getByText("Choose an area first.")).toBeVisible();
+  await page.getByLabel("Around").selectOption("hsr");
+  await expect(page.getByText("You’re asking for badminton around HSR Layout on Saturday mornings.")).toBeVisible();
   await page.getByRole("button", { name: "Tell hosts" }).click();
   await register(page);
   await expect(page.getByText("You’ve told hosts about this one.")).toBeVisible();
@@ -94,7 +99,7 @@ test("the keyboard alone is enough to join", async ({ page }) => {
 
 test("a shared link’s filters carry over to the plan", async ({ page }) => {
   await page.goto("/explore?area=jayanagar&budget=200");
-  await expect(page.getByText("It’s in Jayanagar, the area you chose.").first()).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "3 places left" }).getByText("Jayanagar", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "A slow Sunday dosa" }).click();
   await expect(page.getByText("₹180 is within your budget.")).toBeVisible();
 });

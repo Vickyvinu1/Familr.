@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { seatsLeft, stageIsPast } from "@/lib/domain/selectors";
-import type { Preferences } from "@/lib/domain/types";
+import { NO_PREFERENCES as preferences } from "@/lib/domain/types";
 import { toInstant, toLocal, toState, type Rows } from "@/lib/live/read";
 import { readable, tooMany, unsent } from "@/lib/live/store";
 
 const NOW = Date.parse("2027-01-09T04:00:00Z"); // 9:30 am in Bengaluru
-const preferences: Preferences = { interest: null, locality: null, company: "any", budget: "any" };
 
 const stage = (id: number, start: string, end: string, left = 1): Rows["plans"][number]["stages"][number] => ({
   id, position: id, title: `Part ${id}`, starts_at: toInstant("2027-01-09", start), ends_at: toInstant("2027-01-09", end),

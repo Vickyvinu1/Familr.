@@ -16,7 +16,7 @@ export default function WelcomePage() {
       </div>
       <div className="welcome-copy">
         <h1>What would make Bengaluru feel more like home?</h1>
-        <p className="lede">Pick one thing you’d like back in your week. You can go alone, and you don’t need an account to look.</p>
+        <p className="lede">Pick one thing you’d like back in your week, or a few. You can go alone, and you don’t need an account to look.</p>
         <WelcomeForm />
       </div>
     </div>
