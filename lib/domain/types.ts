@@ -2,6 +2,7 @@ import type { PlanDetails, VenueStatus } from "./details";
 import type { FoodChoice, FoodTags } from "./food";
 import type { Opening } from "./opening";
 import type { MyPlace, PlaceCommand } from "./places";
+import type { Tip, TipCommand } from "./tips";
 import type { Social, SocialCommand } from "./social-types";
 import type { Want } from "./wants";
 
@@ -191,6 +192,8 @@ export type State = Content & {
   visits: Record<string, string[]>;
   /** Found on the map and kept by the member */
   myPlaces: MyPlace[];
+  /** Places recommended to the member’s circles, theirs included, newest first */
+  tips: Tip[];
 };
 
 export type StageDraft = {
@@ -225,6 +228,7 @@ export type PlanDraft = {
 export type Command =
   | SocialCommand
   | PlaceCommand
+  | TipCommand
   | { type: "register"; name: string; adult: boolean }
   | { type: "set-preferences"; preferences: Preferences }
   | { type: "set-search"; preferences: Preferences }

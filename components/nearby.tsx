@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { lookingFor } from "@/lib/domain/fit";
-import { formatKm, isCovered, lookAround, typeLabel, type Found, type Place, type Wish } from "@/lib/domain/nearby";
+import { formatKm, fromCircles, isCovered, lookAround, typeLabel, type Found, type Place, type Recommended, type Wish } from "@/lib/domain/nearby";
 import { PLACE_TYPES, type PlaceType } from "@/lib/domain/place-types";
 import { AREA_CENTRES, FIRST_AREA, PLACE_KINDS, SEARCHABLE, type Point } from "@/lib/domain/places";
+import { joinedCircles, seenTips } from "@/lib/domain/tips";
 import { LOCALITIES, type Locality } from "@/lib/domain/types";
 import { createMap, type MapHandle } from "@/lib/maps/map";
 import { loadPlaces } from "@/lib/maps/places";
@@ -45,9 +46,14 @@ function Around({ first }: { first: Locality | null }) {
 
   const centre = me ?? AREA_CENTRES[area];
   const around = useMemo(() => (wish && Array.isArray(places) ? lookAround(places, centre, wish) : null), [centre, places, wish]);
-  const types = around ? (Object.keys(PLACE_TYPES) as PlaceType[]).filter((each) => around.found.some((place) => place.type === each)) : [];
+  const circles = joinedCircles(state);
+  const all = useMemo(() => (wish && Array.isArray(places) ? fromCircles(places, seenTips(state), centre, wish) : []), [centre, places, state, wish]);
+  const types = (Object.keys(PLACE_TYPES) as PlaceType[]).filter((each) => around?.found.some((place) => place.type === each) || all.some((place) => place.type === each));
   const matching = useMemo(() => around?.found.filter((place) => !type || place.type === type) ?? [], [around, type]);
-  const list = useMemo(() => matching.slice(0, shown), [matching, shown]);
+  const recommended = useMemo(() => all.filter((place) => !type || place.type === type), [all, type]);
+  const others = useMemo(() => matching.filter(({ id }) => !recommended.some((place) => place.id === id)), [matching, recommended]);
+  const list = useMemo(() => others.slice(0, shown), [others, shown]);
+  const drawn = useMemo(() => [...list, ...recommended], [list, recommended]);
 
   const fresh = () => { setType(""); setShown(PAGE); setChosen(null); };
   const ask = (next: Wish) => { fresh(); setWish(next); };
@@ -113,12 +119,21 @@ function Around({ first }: { first: Locality | null }) {
           {types.length > 1 ? (
             <div className="near-types"><SelectField label="Show" value={type} options={Object.fromEntries(types.map((each) => [each, PLACE_TYPES[each][1]])) as Record<PlaceType, string>} empty="Everything" onChange={(value) => { setType(value as PlaceType | ""); setShown(PAGE); setChosen(null); }} /></div>
           ) : null}
-          {matching.length ? (
+          {circles.length && Array.isArray(places) && !all.length ? <p className="hint">Nobody in your circles has recommended anything here yet. Open a place and choose “Recommend to a circle” to be the first.</p> : null}
+          {drawn.length ? (
             <div className="near">
-              <Picture places={list} centre={centre} me={me !== null} chosen={chosen} onChoose={setChosen} />
+              <Picture places={drawn} centre={centre} me={me !== null} chosen={chosen} onChoose={setChosen} />
               <div className="near-list">
+                {recommended.length ? (
+                  <section className="near-circles">
+                    <h2>From your circles</h2>
+                    <p className="hint">They have round green pins on the map.</p>
+                    <ul>{recommended.map((place) => <Row key={place.id} place={place} open={chosen === place.id} onToggle={() => setChosen(chosen === place.id ? null : place.id)} />)}</ul>
+                  </section>
+                ) : null}
+                {recommended.length && list.length ? <h2>Everything else</h2> : null}
                 <ul>{list.map((place) => <Row key={place.id} place={place} open={chosen === place.id} onToggle={() => setChosen(chosen === place.id ? null : place.id)} />)}</ul>
-                {matching.length > shown ? <button type="button" className="button button-outline" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, matching.length - shown)} more</button> : null}
+                {others.length > shown ? <button type="button" className="button button-outline" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, others.length - shown)} more</button> : null}
                 <PlacesCredit />
               </div>
             </div>
@@ -135,7 +150,7 @@ function Around({ first }: { first: Locality | null }) {
 }
 
 /** Where the listed places are. Without it, the list still does everything. */
-function Picture({ places, centre, me, chosen, onChoose }: { places: readonly Found[]; centre: Point; me: boolean; chosen: string | null; onChoose: (id: string) => void }) {
+function Picture({ places, centre, me, chosen, onChoose }: { places: readonly (Found | Recommended)[]; centre: Point; me: boolean; chosen: string | null; onChoose: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const start = useRef(centre);
   const [map, setMap] = useState<MapHandle | "failed" | null>(null);
@@ -151,13 +166,18 @@ function Picture({ places, centre, me, chosen, onChoose }: { places: readonly Fo
   return map === "failed" ? <p className="near-map near-map-missing">This browser can’t draw the map. The list has every place.</p> : <div className="near-map" ref={box} />;
 }
 
-function Row({ place, open, onToggle }: { place: Found; open: boolean; onToggle: () => void }) {
+function Row({ place, open, onToggle }: { place: Found | Recommended; open: boolean; onToggle: () => void }) {
+  const { state } = useFamilr();
   const row = useRef<HTMLLIElement>(null);
+  const circle = (id: string) => state.social.circles.find((each) => each.id === id)?.name;
   // Choosing on the map opens a row that may be out of sight
   useEffect(() => { if (open) row.current?.scrollIntoView({ block: "nearest" }); }, [open]);
   return (
     <li ref={row}>
       <h3><button type="button" className="near-row" aria-expanded={open} onClick={onToggle}><span>{place.name}</span><span className="muted">{typeLabel(place)}, {formatKm(place.km)}</span></button></h3>
+      {"tips" in place ? place.tips.map((tip) => (
+        <p key={`${tip.circleId}-${tip.by?.id ?? "you"}`} className="near-tip"><strong>{tip.by?.name ?? "You"}</strong> in {circle(tip.circleId)}{tip.note ? `: ${tip.note}` : ""}</p>
+      )) : null}
       {open ? (
         <div className="near-open">
           <PlaceActions id={place.id} kind={place.kind} name={place.name} />

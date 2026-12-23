@@ -1,5 +1,6 @@
 import { COVERED, PLACE_TYPES, type PlaceType } from "./place-types";
 import type { PlaceKind, Point } from "./places";
+import type { Tip } from "./tips";
 import { LOCALITIES } from "./types";
 
 /** A place OpenStreetMap lists in Bengaluru */
@@ -12,7 +13,7 @@ export const isCovered = ({ lat, lng }: Point) => lat >= COVERED.south && lat <=
 export const distance = (a: Point, b: Point) => Math.hypot((a.lat - b.lat) * 111.2, (a.lng - b.lng) * 111.2 * Math.cos((a.lat * Math.PI) / 180));
 
 const NEAR_KM = 2.5;
-const WIDE_KM = 7;
+export const WIDE_KM = 7;
 const ENOUGH = 6;
 
 /** What people call things, and where to look for them */
@@ -43,9 +44,12 @@ function matcher(words: string) {
 
 export type Wish = { kind: PlaceKind } | { words: string };
 export type Found = Place & { km: number };
+/** Above zero for a place that answers the wish */
+const scorer = (wish: Wish): ((place: Place) => number) => ("kind" in wish ? (place) => Number(place.kind === wish.kind) : tokens(wish.words).length ? matcher(wish.words) : () => 0);
+
 /** Looks close by first, and further out only when there’s little. Runs on the device, so what someone looks for goes nowhere. */
 export function lookAround(places: readonly Place[], centre: Point, wish: Wish): { found: Found[]; wide: boolean } {
-  const score = "kind" in wish ? (place: Place) => Number(place.kind === wish.kind) : tokens(wish.words).length ? matcher(wish.words) : () => 0;
+  const score = scorer(wish);
   const all = places.flatMap((place) => {
     const km = distance(centre, place);
     const points = place.gone || km > WIDE_KM ? 0 : score(place);
@@ -53,6 +57,16 @@ export function lookAround(places: readonly Place[], centre: Point, wish: Wish):
   }).sort((a, b) => b.points - a.points || a.place.km - b.place.km).map(({ place }) => place);
   const near = all.filter(({ km }) => km <= NEAR_KM);
   return near.length >= ENOUGH || near.length === all.length ? { found: near, wide: false } : { found: all, wide: true };
+}
+
+export type Recommended = Found & { tips: Tip[] };
+/** Everything circles recommend for the same wish, nearest first and however far, as a friend’s word is worth a trip */
+export function fromCircles(places: readonly Place[], tips: readonly Tip[], centre: Point, wish: Wish): Recommended[] {
+  const byPlace = new Map<string, Tip[]>();
+  for (const tip of tips) byPlace.set(tip.id, [...(byPlace.get(tip.id) ?? []), tip]);
+  const score = scorer(wish);
+  return places.filter((place) => byPlace.has(place.id) && !place.gone && score(place) > 0)
+    .map((place) => ({ ...place, km: distance(centre, place), tips: byPlace.get(place.id)! })).sort((a, b) => a.km - b.km);
 }
 
 export const typeLabel = (place: Pick<Place, "type">) => PLACE_TYPES[place.type][1];

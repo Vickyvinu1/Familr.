@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectSound, register } from "./helpers";
+import { demo, expectSound, register } from "./helpers";
 
 /** An empty map in place of OpenFreeMap’s, and every request to it, so a test can say that there were none. */
 async function background(page: Page, works = true) {
@@ -112,6 +112,48 @@ test("a list that doesn’t load says so, and can be tried again", async ({ page
   await page.unroute("**/osm/places.json");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator(".near-row").first()).toBeVisible();
+});
+
+test("a circle’s recommendations come first for what someone looks for", async ({ page }) => {
+  await background(page);
+  await page.goto("/plans/lake-lap");
+  await page.getByRole("button", { name: /^Save/ }).first().click();
+  await register(page);
+  // Starting a circle has its own test, so this one begins inside one
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("familr:v1")!);
+    saved.social.circles = [{ id: "demo", name: "Sunday people", planId: null, status: "joined", members: [{ id: "nila", name: "Nila", status: "joined" }], challengeOn: null }];
+    localStorage.setItem("familr:v1", JSON.stringify(saved));
+  });
+  await page.goto("/nearby?area=jayanagar");
+  await page.getByRole("button", { name: "Hobbies" }).click();
+  await expect(page.getByText(/^Nobody in your circles has recommended anything here yet/)).toBeVisible();
+  const row = page.locator(".near-row").first();
+  const name = (await row.locator("span").first().textContent())!;
+  await row.click();
+  await page.getByText("Recommend to a circle", { exact: true }).click();
+  await expect(page.getByLabel("Circle", { exact: true })).toHaveValue("demo");
+  await page.getByLabel("Why you like it, if you want to say").fill("Ask for the poetry shelf");
+  await expectSound(page);
+  await page.getByRole("button", { name: "Recommend", exact: true }).click();
+  const circles = page.locator(".near-circles");
+  await expect(circles.getByRole("button", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toBeVisible();
+  await expect(circles.getByText("You in Sunday people: Ask for the poetry shelf")).toBeVisible();
+  await expect(page.locator(".map-pin-circle")).toHaveCount(1);
+  await expectSound(page);
+
+  await page.getByRole("button", { name: "Food and drink" }).click();
+  await expect(circles, "only what matches the search").toBeHidden();
+
+  await demo(page, /^(Go|Move|Skip)/);
+  await page.goto("/nearby?area=whitefield");
+  await page.getByRole("button", { name: "Outdoors" }).click();
+  await expect(circles.getByText("Nila in Sunday people: Demo note: my favourite slow walk.")).toBeVisible();
+  await expectSound(page);
+  await page.getByRole("button", { name: "Hobbies" }).click();
+  await circles.locator(".near-row").click();
+  await page.getByRole("button", { name: /^Take back/ }).click();
+  await expect(circles).toBeHidden();
 });
 
 test("your places also gathers what’s kept on familr, without the map", async ({ page }) => {

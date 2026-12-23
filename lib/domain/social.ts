@@ -383,6 +383,8 @@ export function settle(state: State): State {
   return added.length ? { ...state, social: { ...state.social, awards: [...awards, ...added] } } : state;
 }
 
+/** A real park, so nothing made up is said about anyone’s business */
+const DEMO_TIP = { id: "osm-w22895320", note: "Demo note: my favourite slow walk." };
 const GUESTS = ["nila", "dev", "tara"];
 
 /** While the demo skips ahead, other fictional people answer, join and turn up. */
@@ -409,6 +411,11 @@ export function advanceSocial(before: State, next: State): State {
     if (invited[0]) say(`circle-${circle.id}`, invited[0], "Thanks for starting this. I’m in.");
     return invited.length ? { ...circle, members: circle.members.map((member) => ({ ...member, status: "joined" as const })) } : circle;
   });
+  // Once someone is in a circle, they recommend it one place
+  const tips = circles.flatMap((circle) => {
+    const by = circle.status === "joined" && !next.tips.some((tip) => tip.by && tip.circleId === circle.id) ? circle.members.find(({ status }) => status === "joined") : undefined;
+    return by ? [{ circleId: circle.id, ...DEMO_TIP, by: { id: by.id, name: by.name } }] : [];
+  });
   const requests = social.requests.map((request) => {
     if (request.role === "asker" && request.status === "open") return { ...request, status: "offered" as const, person: DEMO_BUDDY };
     const person = REQUEST_PEOPLE[request.id];
@@ -424,6 +431,7 @@ export function advanceSocial(before: State, next: State): State {
   let state: State = {
     ...next,
     published,
+    tips: [...tips, ...next.tips],
     social: {
       ...social, circles, requests, messages, unread,
       posts: social.posts.map((post) => (post.mine

@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { initialState } from "@/lib/demo/catalogue";
-import { isCovered, lookAround, osmHref, toPlace, type Row } from "@/lib/domain/nearby";
+import { fromCircles, isCovered, lookAround, osmHref, toPlace, type Row } from "@/lib/domain/nearby";
 import { PLACE_TYPES } from "@/lib/domain/place-types";
 import { AREA_CENTRES, SEARCHABLE, beenPlaces, savedPlaces, toDo, type PlaceCommand } from "@/lib/domain/places";
 import { addDays } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
-import { LOCALITIES, type State } from "@/lib/domain/types";
+import { seenTips } from "@/lib/domain/tips";
+import { LOCALITIES, type Command, type State } from "@/lib/domain/types";
 
 const start = initialState();
 const member: State = { ...start, member: { name: "Asha" } };
@@ -78,6 +79,35 @@ describe("looking around", () => {
   });
   it("links back to the right thing on OpenStreetMap", () => {
     expect(osmHref({ id: "osm-w12345678" })).toBe("https://www.openstreetmap.org/way/12345678");
+  });
+});
+
+describe("what circles recommend", () => {
+  const circle = (id: string, status: "joined" | "invited" = "joined") => ({ id, name: id, planId: null, status, members: [{ id: "nila", name: "Nila", status: "joined" as const }], challengeOn: null });
+  const inCircle: State = { ...member, social: { ...member.social, circles: [circle("one"), circle("two", "invited")] } };
+  const recommend = (id: string, circleId = "one", note = ""): Command => ({ type: "recommend-place", id, circleId, note });
+  const far = "osm-n0000005";
+  it("needs a circle the member is in", () => {
+    expect(transition(inCircle, recommend(A, "two")).ok).toBe(false);
+    expect(transition(inCircle, recommend("<script>")).ok).toBe(false);
+    const result = transition(inCircle, recommend(A, "one", " Go early "));
+    expect(result.ok && result.state.tips).toEqual([{ circleId: "one", id: A, note: "Go early", by: null }]);
+    expect(result.ok && result.state.myPlaces, "it isn’t saved as well").toEqual([]);
+    const again = result.ok ? transition(result.state, recommend(A)) : result;
+    expect(again.ok && again.state.tips).toHaveLength(1);
+    const back = again.ok ? transition(again.state, { type: "unrecommend-place", id: A, circleId: "one" }) : again;
+    expect(back.ok && back.state.tips).toEqual([]);
+  });
+  it("shows only circles they’re in, and nobody they’ve blocked", () => {
+    const by = { id: "nila", name: "Nila" };
+    const state: State = { ...inCircle, tips: [{ circleId: "one", id: A, note: "", by }, { circleId: "two", id: B, note: "", by }] };
+    expect(seenTips(state).map(({ id }) => id)).toEqual([A]);
+    expect(seenTips({ ...state, social: { ...state.social, blocked: [by] } })).toEqual([]);
+  });
+  it("answers the same search, however far, and leaves the rest out", () => {
+    const tips = [far, "osm-n0000001"].map((id) => ({ circleId: "one", id, note: "", by: null }));
+    expect(fromCircles(few, tips, hsr, { kind: "eat" }).map(({ id }) => id)).toEqual([far]);
+    expect(fromCircles(few, tips, hsr, { words: "bookshop" }).map(({ id }) => id)).toEqual(["osm-n0000001"]);
   });
 });
 
