@@ -96,8 +96,6 @@ export type Plan = {
   goodFor: string;
   bring: string;
   details?: PlanDetails;
-  /** Made up for trying things out. Never counted in measures. */
-  demo?: true;
   cancellation: string;
   /** Other people taking part */
   attendeeIds: string[];

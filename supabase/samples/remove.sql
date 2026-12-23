@@ -49,6 +49,8 @@ begin
   delete from private.posts where v_added -> 'post' ? id::text;
   drop schema if exists samples cascade;
 
+  update private.switches set is_on = false where name = 'demo_plans_open';
+
   -- Everything else belongs to the sample people and goes with them
   delete from auth.users where id = any (v_people);
   -- A member who has since written in a community stays in it

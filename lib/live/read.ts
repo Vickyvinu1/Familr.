@@ -25,7 +25,7 @@ type StageRow = CostRow & {
 };
 type PlanRow = {
   id: number; host_id: string; title: string; summary: string; interest: Interest; locality: Locality;
-  format: Plan["format"]; cancelled_at: string | null; details?: PlanDetails | null; origin?: "member" | "demo" | "review"; circle_id: number | null; free_places_left: number; stages: StageRow[];
+  format: Plan["format"]; cancelled_at: string | null; details?: PlanDetails | null; circle_id: number | null; free_places_left: number; stages: StageRow[];
 };
 type PlaceRow = {
   stage_id: number; status: "waitlisted" | "offered" | "confirmed" | "cancelled"; offer_expires_at: string | null; stages: { plan_id: number } | null;
@@ -151,7 +151,6 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
       goodFor: "",
       bring: row.details?.bring ?? "",
       ...(row.details ? { details: row.details } : {}),
-      ...(row.origin === "demo" ? { demo: true as const } : {}),
       cancellation: "Cancel any time before it starts so someone else can have the place.",
       attendeeIds: rows.people.flatMap((person) => (person.plan_id === row.id ? person.member_id : [])),
       stages: [toStage(first), ...rest.map(toStage)],

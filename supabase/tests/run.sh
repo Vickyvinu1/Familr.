@@ -46,6 +46,9 @@ taken="$(sql -At -c "select count(*) from public.places where stage_id = (select
 [ "$taken" = 2 ] || { echo "FAILED: $taken people hold 2 places" >&2; exit 1; }
 echo "ok: nine people raced for the last place and one got it"
 
+sql -v here="$here" -f "$here/first_week.sql" 2>&1 >/dev/null | sed -n 's/.*NOTICE:  //p; /ERROR\|FAILED/p' | tee "$work/result"
+if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
+
 sql -v here="$here" -f "$here/samples.sql" 2>&1 >/dev/null | sed -n 's/.*NOTICE:  //p; /ERROR\|FAILED/p' | tee "$work/result"
 if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
 echo "All database checks passed."
