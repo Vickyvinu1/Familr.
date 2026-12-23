@@ -13,7 +13,7 @@ const TRY_AGAIN = "That didn’t work. Check your connection and try again.";
 
 /** Before the database has answered. Pages show that they are loading. */
 export const emptyState = (): State => ({
-  version: 1, today: "2000-01-01", time: "00:00", account: null, member: null, preferences: NO_PREFERENCES,
+  version: 1, today: "2000-01-01", time: "00:00", account: null, member: null, preferences: NO_PREFERENCES, search: null, dismissed: [],
   plans: [], published: [], outings: [], people: {}, requests: [], daysAhead: 28,
   saved: [], stages: {}, offerEnds: {}, released: {}, demand: [], reconnections: {}, social: emptySocial(), visits: {},
 });

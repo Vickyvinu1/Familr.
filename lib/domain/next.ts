@@ -103,7 +103,9 @@ function match(state: State, preferences: Preferences): Action[] {
 }
 
 function nothing(state: State): Action[] {
-  const elsewhere = search(state, { ...state.preferences, company: "alone", locality: null }).outings.find((outing) => nextOpenDay(outing, state));
+  // The budget and what someone eats still hold. The area and activity don’t, and the line says where it is.
+  const alone = (interests: Interest[]) => search(state, { ...state.preferences, interests, company: "alone", locality: null }).outings.find((outing) => nextOpenDay(outing, state));
+  const elsewhere = alone(state.preferences.interests) ?? alone([]);
   return [
     { key: "none", kind: "none", title: "Nothing here fits yet", text: "Tell hosts what you’d join. They see only how many people asked.", href: "/explore#ask-hosts", link: "Say what you’d join" },
     ...(elsewhere ? [{ key: `alone-${elsewhere.id}`, kind: "none" as const, item: elsewhere, title: elsewhere.title, text: `Something to do alone in the meantime. ${factLine(state, elsewhere)}.`, href: `/plans/${elsewhere.id}`, link: "See this place" }] : []),
@@ -125,8 +127,10 @@ export function nextActions(state: State): Next {
   if (!queue.length) queue.push(...nothing(state));
   const [lead] = queue;
   const seen = new Set([lead!.href]);
+  // A member’s week has its own list of ideas, so they aren’t given twice
+  const listed = state.member !== null && state.social.settings.suggestions;
   const more = [...queue.filter(({ kind }) => kind === "change" || kind === "upcoming"), ...related(state), ...(isNew ? [queue.find(({ kind }) => kind === "match") ?? [], HELP].flat() : []), ...queue]
-    .filter((action) => action !== lead && !away.has(action.key))
+    .filter((action) => action !== lead && !away.has(action.key) && !(listed && action.kind === "match"))
     // Adding a part to a plan is worth saying even when that plan leads
     .filter((action) => action.kind === "related" || (!seen.has(action.href) && Boolean(seen.add(action.href))));
   return { lead: lead!, more: [...new Set(more)].slice(0, 2) };
