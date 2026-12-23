@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { GeminiMode } from "@/lib/ai/gemini";
+import type { AiMode } from "@/lib/ai/openai";
 import { HELP_FIRST, needsHelp } from "@/lib/domain/companion";
 import {
   againBrief, arrange, changeBrief, changesIn, changeText, dayBrief, dayIn, fitBrief, fitting, fixedOn, habits, ownHelp, peopleBrief, realChanges, startBrief, TRAVEL_NOTE,
@@ -43,13 +43,9 @@ export const HELP: Record<AskedKind, Words> = {
   },
 };
 
-const BY: Record<Exclude<GeminiMode, "off">, string> = {
-  test: "While we’re testing, people at Google may read it, so use made-up details.",
-  on: "Leave out anything private.",
-};
-function Sent({ mode, what }: { mode: GeminiMode; what: string }) {
+function Sent({ mode, what }: { mode: AiMode; what: string }) {
   if (mode === "off") return <p className="hint">This uses rules, not AI, and stays on this page.</p>;
-  return <p className="hint">This sends {what} to Google’s Gemini, without your name. familr doesn’t keep it. {BY[mode]} <Link href="/privacy">How we use your data</Link></p>;
+  return <p className="hint">This sends {what} to OpenAI, never your name. familr doesn’t keep it. Leave out anything private. <Link href="/privacy">How we use your data</Link></p>;
 }
 
 async function askAi({ kind, about, options }: Brief, words: string, tastes: string[]): Promise<Help | "call"> {
@@ -96,7 +92,7 @@ async function aiAnswer(state: State, kind: AskedKind, date: string, words: stri
   return { ...help, picks, changes, brief: own, ai: true, date };
 }
 
-export function HelpForm({ kind, ai, words: first = "", onBack }: { kind: AskedKind; ai: GeminiMode; words?: string; onBack: () => void }) {
+export function HelpForm({ kind, ai, words: first = "", onBack }: { kind: AskedKind; ai: AiMode; words?: string; onBack: () => void }) {
   const { state, meta } = useFamilr();
   const [words, setWords] = useState(first);
   const [date, setDate] = useState(() => dayIn(first, state.today) ?? (weekdayOf(state.today) === 6 ? state.today : nextWeekday(state.today, 6)));
@@ -241,7 +237,7 @@ function Adapted({ answer }: { answer: Answer }) {
 }
 
 /** On a plan or a place: why it suits this person, in words */
-export function WhyMe({ item, ai }: { item: Plan | Outing; ai: GeminiMode }) {
+export function WhyMe({ item, ai }: { item: Plan | Outing; ai: AiMode }) {
   const { state, meta } = useFamilr();
   const [step, setStep] = useState<"idle" | "busy" | "failed" | { reply: string; weigh: string }>("idle");
   if (!meta.live || !state.member || ai === "off") return null;

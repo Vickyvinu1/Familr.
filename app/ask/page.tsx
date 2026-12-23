@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Companion } from "@/components/companion";
-import { geminiMode } from "@/lib/ai/gemini";
+import { aiMode } from "@/lib/ai/openai";
 import { LIVE } from "@/lib/live/client";
 
 const ASKED = ["day", "again", "people", "start", "change"] as const;
@@ -11,5 +11,5 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ help?: string | string[] }> }) {
   const { help } = await searchParams;
   const start = ASKED.find((kind) => kind === help) ?? null;
-  return <Companion key={start} ai={LIVE ? geminiMode() : "off"} start={start} />;
+  return <Companion key={start} ai={LIVE ? aiMode() : "off"} start={start} />;
 }

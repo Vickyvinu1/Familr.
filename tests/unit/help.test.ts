@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Ask } from "@/lib/ai/gemini";
+import type { Ask } from "@/lib/ai/openai";
 import { createHelper, parseHelpRequest, readHelp, schemaFor, type HelpRequest } from "@/lib/ai/help";
 import { initialState } from "@/lib/demo/catalogue";
 import { advise, candidates } from "@/lib/domain/companion";

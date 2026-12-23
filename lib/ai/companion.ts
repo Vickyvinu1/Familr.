@@ -3,7 +3,7 @@ import { PLACE_TYPES } from "@/lib/domain/place-types";
 import { MOST_TASTES, canRemember } from "@/lib/domain/tastes";
 import { LOCALITIES, type Locality } from "@/lib/domain/types";
 import { isGrounded } from "./explain";
-import type { Ask } from "./gemini";
+import type { Ask } from "./openai";
 
 export type CompanionRequest = {
   turns: Turn[];
@@ -130,7 +130,7 @@ export function createCompanion(ask: Ask) {
     try {
       const answer = await ask({ system, schema: SCHEMA, turns: turns.map(({ from, text }) => ({ role: from === "member" ? "user" : "model", text: hideContacts(text) })) });
       const advice = answer ? readAdvice(answer, request, questionsLeft) : null;
-      if (!advice) console.error("Companion unavailable:", answer ? "the answer broke a rule" : "Gemini stopped early");
+      if (!advice) console.error("Companion unavailable:", answer ? "the answer broke a rule" : "the model stopped early");
       return advice;
     } catch (error) {
       console.error("Companion unavailable:", error instanceof Error ? error.message : "unknown error");

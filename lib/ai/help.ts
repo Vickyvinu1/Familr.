@@ -4,7 +4,7 @@ import { MOST_TASTES } from "@/lib/domain/tastes";
 import { AVAILABILITY, BUDGETS, COMPANY, LOCALITIES } from "@/lib/domain/types";
 import { hideContacts } from "./companion";
 import { isGrounded } from "./explain";
-import type { Ask } from "./gemini";
+import type { Ask } from "./openai";
 
 export type HelpRequest = {
   kind: HelpKind;

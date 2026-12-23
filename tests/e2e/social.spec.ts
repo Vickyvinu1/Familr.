@@ -232,6 +232,7 @@ test("the assistant helps someone go back, get in touch and adapt", async ({ pag
   await page.getByRole("link", { name: "Asha, my journey" }).click();
   await page.getByRole("link", { name: "What’s worth doing again?" }).click();
   await page.getByRole("button", { name: "Suggest what to repeat" }).click();
+  await expect(page).toHaveTitle(/familr/);
   await expect(page.getByRole("heading", { level: 4, name: "Lake loop before the traffic" })).toBeVisible();
   await expectSound(page);
   await look(page, "help-again");
@@ -239,6 +240,7 @@ test("the assistant helps someone go back, get in touch and adapt", async ({ pag
   await page.getByRole("link", { name: "Circles", exact: true }).click();
   await page.getByRole("link", { name: "Who could I catch up with?" }).click();
   await page.getByRole("button", { name: "Suggest who to message" }).click();
+  await expect(page).toHaveTitle(/familr/);
   await expect(page.getByRole("heading", { level: 4, name: "Tara" })).toBeVisible();
   await expectSound(page);
   await look(page, "help-people");

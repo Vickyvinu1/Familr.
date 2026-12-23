@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
-import type { GeminiMode } from "@/lib/ai/gemini";
+import type { AiMode } from "@/lib/ai/openai";
 import { levelText, LEVELS } from "@/lib/domain/details";
 import { DIETS, foodFacts, tagsOf, type Diet } from "@/lib/domain/food";
 import { CHECK_HOURS, dayStatus, dayText, nextOpenDay, openDays } from "@/lib/domain/opening";
@@ -26,7 +26,7 @@ import { Scene } from "./scene";
 import { SaveButton } from "./save-button";
 import { StageChoices } from "./stage-choices";
 
-export function PlanPage({ id, aiEnabled, ai }: { id: string; aiEnabled: boolean; ai: GeminiMode }) {
+export function PlanPage({ id, aiEnabled, ai }: { id: string; aiEnabled: boolean; ai: AiMode }) {
   const { state, actions, meta } = useFamilr();
   const plan = findPlan(state, id);
   const outing = findOuting(state, id);
@@ -49,7 +49,7 @@ export function PlanPage({ id, aiEnabled, ai }: { id: string; aiEnabled: boolean
 
 const KIND: Record<Plan["format"], string> = { "open-plan": "Open plan", community: "Community activity", paid: "Paid experience" };
 
-function PlanDetail({ plan, aiEnabled, ai }: { plan: Plan; aiEnabled: boolean; ai: GeminiMode }) {
+function PlanDetail({ plan, aiEnabled, ai }: { plan: Plan; aiEnabled: boolean; ai: AiMode }) {
   const { state, actions } = useFamilr();
   const past = isPast(state, plan);
   const going = plan.stages.some((stage) => ["confirmed", "attended"].includes(state.stages[stage.id] ?? ""));
@@ -160,7 +160,7 @@ function People({ plan, going }: { plan: Plan; going: boolean }) {
   );
 }
 
-function OutingDetail({ outing, aiEnabled, ai }: { outing: Outing; aiEnabled: boolean; ai: GeminiMode }) {
+function OutingDetail({ outing, aiEnabled, ai }: { outing: Outing; aiEnabled: boolean; ai: AiMode }) {
   const { state, actions } = useFamilr();
   const visits = state.visits[outing.id] ?? [];
   const today = visits.includes(state.today);

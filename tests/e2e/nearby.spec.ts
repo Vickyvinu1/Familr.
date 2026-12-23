@@ -182,3 +182,48 @@ test("anyone can read the terms and how data is used", async ({ page }) => {
   await expect(page.getByRole("link", { name: "download our copy" })).toHaveAttribute("href", "/osm/places.json");
   await expectSound(page);
 });
+
+test("someone asks a circle, invites them to a place, and opens it from the conversation", async ({ page }) => {
+  await background(page);
+  await page.goto("/plans/lake-lap");
+  await page.getByRole("button", { name: /^Save/ }).first().click();
+  await register(page);
+  await page.goto("/nearby?area=jayanagar&kind=hobby");
+  await expect(page.locator(".near-row").first()).toBeVisible();
+  await expect(page.getByText("Ask someone what they’d recommend")).toBeHidden();
+  await page.locator(".near-row").first().click();
+  await page.getByText("Invite or tell someone", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "See how that starts" })).toBeVisible();
+  // Starting a circle has its own test, so this one begins inside one
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("familr:v1")!);
+    saved.social.circles = [{ id: "demo", name: "Sunday people", planId: null, status: "joined", members: [{ id: "nila", name: "Nila", status: "joined" }], challengeOn: null }];
+    localStorage.setItem("familr:v1", JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByText("Ask someone what they’d recommend").click();
+  await expectSound(page);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText("Sent to Sunday people.")).toBeVisible();
+
+  const row = page.locator(".near-row").first();
+  const name = (await row.locator("span").first().textContent())!;
+  await row.click();
+  await page.getByText("Invite or tell someone", { exact: true }).click();
+  const form = page.locator(".near-list form").filter({ has: page.getByRole("button", { name: "Invite", exact: true }) });
+  await form.getByLabel("Anything to add").fill("Coffee after?");
+  await expectSound(page);
+  await form.getByRole("button", { name: "Invite", exact: true }).click();
+  await form.getByRole("link", { name: "See the conversation" }).click();
+
+  await expect(page.getByText(/^What would you recommend for hobbies around Jayanagar\?$/)).toBeVisible();
+  await expect(page.getByText(`Would you like to go to ${name} with me?`)).toBeVisible();
+  await expectSound(page);
+  await page.getByRole("link", { name: "See it on the map" }).last().click();
+  await expect(page.getByText(`${name} is on the map.`)).toBeVisible();
+  await expect(page.locator(".near-row")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".map-pin")).toHaveCount(1);
+  await expectSound(page);
+  await page.goto("/nearby?place=osm-n99999999999999");
+  await expect(page.getByText(/no longer lists that place/)).toBeVisible();
+});

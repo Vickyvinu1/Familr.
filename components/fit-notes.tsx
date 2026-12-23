@@ -4,11 +4,11 @@ import { useState } from "react";
 import { explainFit, goodForLine, lookingFor } from "@/lib/domain/fit";
 import type { Outing, Plan } from "@/lib/domain/types";
 import type { Explanation } from "@/lib/ai/explain";
-import type { GeminiMode } from "@/lib/ai/gemini";
+import type { AiMode } from "@/lib/ai/openai";
 import { useFamilr } from "./familr-provider";
 import { WhyMe } from "./help";
 
-export function FitNotes({ item, aiEnabled, ai }: { item: Plan | Outing; aiEnabled: boolean; ai: GeminiMode }) {
+export function FitNotes({ item, aiEnabled, ai }: { item: Plan | Outing; aiEnabled: boolean; ai: AiMode }) {
   const { state } = useFamilr();
   const looking = lookingFor(state);
   const { suits, consider } = explainFit(state, looking, item);

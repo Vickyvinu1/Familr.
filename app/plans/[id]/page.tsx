@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PlanPage } from "@/components/plan-page";
-import { geminiMode } from "@/lib/ai/gemini";
+import { aiMode } from "@/lib/ai/openai";
 import { initialState } from "@/lib/demo/catalogue";
 import { LIVE } from "@/lib/live/client";
 import { findOuting, findPlan } from "@/lib/domain/selectors";
@@ -19,5 +19,5 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: Props) {
   const { id } = await params;
-  return <PlanPage id={id} aiEnabled={!LIVE && Boolean(process.env.ANTHROPIC_API_KEY)} ai={LIVE ? geminiMode() : "off"} />;
+  return <PlanPage id={id} aiEnabled={!LIVE && Boolean(process.env.ANTHROPIC_API_KEY)} ai={LIVE ? aiMode() : "off"} />;
 }

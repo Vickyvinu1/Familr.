@@ -45,4 +45,6 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 
 **The assistant, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: “Talk it through” on Gemini 3.5 Flash-Lite, with questions, directions and approved notes. The prompt the product sends is `SYSTEM` in `lib/ai/companion.ts`, rewritten for this. Human edits: none yet.
 
+**The assistant moved to OpenAI, with asking and inviting, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: “Talk it through” on `gpt-6-luna`, and messages that ask or invite a circle or connection. Human edits: none yet. Decision by Vinayak: “instead of gemini key use Open AI key”. The product’s prompt is unchanged.
+
 For each new entry include tool, purpose, prompt, result, human edits and verification.
