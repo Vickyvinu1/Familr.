@@ -37,7 +37,7 @@ The chosen name and archway artwork supersede early naming and design exploratio
 
 ### Assumptions until Vinayak confirms them
 
-The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is in `supabase/migrations/202612230631*_product_*.sql`. Change both together.
+The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is in `supabase/migrations/2026122306*_product_*.sql`. Change both together.
 
 | Area | Working rule |
 |---|---|
