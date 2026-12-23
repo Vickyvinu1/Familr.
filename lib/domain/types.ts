@@ -1,4 +1,8 @@
+import type { PlanDetails, VenueStatus } from "./details";
+import type { FoodChoice, FoodTags } from "./food";
+import type { Opening } from "./opening";
 import type { Social, SocialCommand } from "./social-types";
+import type { Want } from "./wants";
 
 export const LOCALITIES = {
   hsr: "HSR Layout",
@@ -32,11 +36,27 @@ export const BUDGETS = {
 } as const;
 export type Budget = keyof typeof BUDGETS;
 
+export const AVAILABILITY = {
+  any: "Any time",
+  weekends: "Weekends",
+  evenings: "Weekday evenings",
+} as const;
+export type Availability = keyof typeof AVAILABILITY;
+
 export type Preferences = {
-  interest: Interest | null;
+  /** Any of these will do. Empty means anything. */
+  interests: Interest[];
+  /** What someone hopes for more broadly, which not every activity can answer */
+  wants: Want[];
   locality: Locality | null;
   company: Company;
   budget: Budget;
+  availability: Availability;
+  /** Private. Never put in an address, an event or an AI request. */
+  food: FoodChoice;
+};
+export const NO_PREFERENCES: Preferences = {
+  interests: [], wants: [], locality: null, company: "any", budget: "any", availability: "any", food: { mode: null, cuisines: [], diets: [] },
 };
 
 /** Money is whole rupees. `amount` is a guide when the venue is paid directly. */
@@ -60,6 +80,8 @@ export type Stage = {
   capacity: number;
   /** Places held by other people */
   taken: number;
+  /** Missing on plans from before hosts were asked */
+  venueStatus?: VenueStatus;
 };
 
 export type Plan = {
@@ -70,8 +92,12 @@ export type Plan = {
   locality: Locality;
   format: "open-plan" | "community" | "paid";
   hostId: string;
+  /** Empty when the host hasn’t said */
   goodFor: string;
   bring: string;
+  details?: PlanDetails;
+  /** Made up for trying things out. Never counted in measures. */
+  demo?: true;
   cancellation: string;
   /** Other people taking part */
   attendeeIds: string[];
@@ -100,12 +126,15 @@ export type Outing = {
   cost: Cost;
   goodFor: string;
   tip: string;
+  opening?: Opening;
+  food?: FoodTags;
   /** Somewhere real. The demo’s places are made up, so they have none. */
   place?: Place;
 };
 
 export type Place = {
   address: string;
+  /** As the source words it */
   hours: string;
   /** Weekday it’s closed, 0 for Sunday */
   closedOn: number | null;
@@ -143,7 +172,12 @@ export type State = Content & {
   member: { name: string } | null;
   /** Signed in with this email. The demo has no accounts. */
   account?: { email: string } | null;
+  /** What someone told us they’re looking for */
   preferences: Preferences;
+  /** The latest search on Explore, when it differs. It never changes the preferences by itself. */
+  search?: Preferences | null;
+  /** Prompts on Home someone has put away */
+  dismissed?: string[];
   saved: string[];
   stages: Record<string, StageStatus>;
   /** Places other people gave up, by stage */
@@ -166,7 +200,11 @@ export type StageDraft = {
   venue: string;
   cost: Cost;
   capacity: number;
+  venueStatus?: VenueStatus;
 };
+
+/** What someone was looking at when they chose to join */
+export type Seen = { stageId: string; date: string; start: string; cost: Cost };
 
 export type PlanDraft = {
   title: string;
@@ -178,16 +216,21 @@ export type PlanDraft = {
   freePlaces?: number;
   /** Published once for each week, up to four */
   weeks?: number;
+  details?: PlanDetails;
+  /** The plan this one repeats. Only used to count repeats. */
+  repeats?: string;
 };
 
 export type Command =
   | SocialCommand
   | { type: "register"; name: string; adult: boolean }
   | { type: "set-preferences"; preferences: Preferences }
+  | { type: "set-search"; preferences: Preferences }
+  | { type: "dismiss"; key: string }
   | { type: "toggle-saved"; id: string }
   | { type: "join-waitlist"; stageId: string }
   | { type: "leave-waitlist"; stageId: string }
-  | { type: "confirm"; stageIds: string[]; free?: boolean }
+  | { type: "confirm"; stageIds: string[]; free?: boolean; seen?: Seen[] }
   | { type: "cancel-place"; stageId: string }
   | { type: "register-demand"; entry: DemandEntry }
   | { type: "publish"; draft: PlanDraft }

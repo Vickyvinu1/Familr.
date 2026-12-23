@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { formatRupees } from "@/lib/domain/fit";
+import { VENUE_STATUS } from "@/lib/domain/details";
+import { formatRupees, lookingFor, runningTotal } from "@/lib/domain/fit";
 import { seatsLeft, stageIsPast } from "@/lib/domain/selectors";
-import { formatRange, formatShortDate } from "@/lib/domain/time";
-import type { Plan, Stage } from "@/lib/domain/types";
+import { formatRange, formatShortDate, minutesBetween } from "@/lib/domain/time";
+import type { Plan, Seen, Stage } from "@/lib/domain/types";
+import { exploreHref } from "@/lib/preferences";
 import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { costText, placesText } from "./previews";
@@ -26,6 +28,21 @@ function paymentText(stages: Stage[], live: boolean): string {
   if (parts.length === 0) return "There’s nothing to pay.";
   const text = parts.join(", and ");
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}. ${live ? "Nothing is charged here." : "This prototype never takes a payment."}`;
+}
+
+/** The time and cost someone is saying yes to */
+const seenIn = (stages: Stage[]): Seen[] => stages.map(({ id, date, start, cost }) => ({ stageId: id, date, start, cost }));
+
+/** What the chosen parts come to, and an honest word if that’s more than they meant to spend */
+function Total({ stages }: { stages: Stage[] }) {
+  const { state } = useFamilr();
+  const { text, warning } = runningTotal(stages, lookingFor(state));
+  return (
+    <div className="total" aria-live="polite">
+      <p><strong>{stages.length > 1 ? `Together that’s ${text}.` : `That’s ${text}.`}</strong></p>
+      {warning ? <p className="over-budget">{warning}</p> : null}
+    </div>
+  );
 }
 
 export function StageChoices({ plan }: { plan: Plan }) {
@@ -62,7 +79,7 @@ export function StageChoices({ plan }: { plan: Plan }) {
       {open.length ? (
         <div className="join">
           {free ? <p>{plan.freePlaces === 1 ? "1 place is" : `${plan.freePlaces} places are`} free, for anyone the price would keep away. Nobody is told who took one.</p> : null}
-          {picked.length ? <p>{paymentText(picked, meta.live)}</p> : <p>Choose the part you’d like.</p>}
+          {picked.length ? <><Total stages={picked} /><p>{paymentText(picked, meta.live)}</p></> : <p>Choose the part you’d like.</p>}
           <button
             type="button"
             className="button"
@@ -70,7 +87,7 @@ export function StageChoices({ plan }: { plan: Plan }) {
             onClick={() => {
               if (picked.length === 0) return actions.notify("Choose at least one part to join.", "error");
               actions.run(
-                { type: "confirm", stageIds: picked.map((stage) => stage.id) },
+                { type: "confirm", stageIds: picked.map((stage) => stage.id), seen: seenIn(picked) },
                 { success: `You’re confirmed for ${names}.`, onDone: () => setChosen([]) },
               );
             }}
@@ -81,7 +98,7 @@ export function StageChoices({ plan }: { plan: Plan }) {
             <button
               type="button"
               className="button button-outline"
-              onClick={() => actions.run({ type: "confirm", stageIds: open.map((stage) => stage.id), free: true }, { success: `You have a free place for ${joinWords(open.map((stage) => stage.title.toLowerCase()))}.` })}
+              onClick={() => actions.run({ type: "confirm", stageIds: open.map((stage) => stage.id), free: true, seen: seenIn(open) }, { success: `You have a free place for ${joinWords(open.map((stage) => stage.title.toLowerCase()))}.` })}
             >
               Take a free place
             </button>
@@ -98,8 +115,8 @@ function StageRow({ stage, plan, children }: { stage: Stage; plan: Plan; childre
   return (
     <li className="stage">
       <h3>{stage.title}</h3>
-      <p>{formatShortDate(stage.date)}, {formatRange(stage.start, stage.end)}<br />{stage.venue}</p>
-      <p className="muted">{costText(stage.cost)}{status === "confirmed" ? "" : <><br />{placesText(seatsLeft(state, stage))}</>}</p>
+      <p>{formatShortDate(stage.date)}, {formatRange(stage.start, stage.end)} ({minutesBetween(stage.start, stage.end)}&nbsp;minutes)<br />{stage.venue}</p>
+      <p className="muted">{stage.venueStatus ? `${VENUE_STATUS[stage.venueStatus]}` : "The host hasn’t said if the venue is booked"}<br />{costText(stage.cost)}<br />Up to {stage.capacity} people{status === "confirmed" ? "" : <><br />{placesText(seatsLeft(state, stage))}</>}</p>
       <StageStatus stage={stage} plan={plan} />
       {children}
     </li>
@@ -143,7 +160,7 @@ function StageStatus({ stage, plan }: { stage: Stage; plan: Plan }) {
           <p className="status status-offer">A place has opened. It’s yours if you confirm{offerEnds ? ` by ${formatMoment(offerEnds)}` : ""}.</p>
           <p>{paymentText([stage], meta.live)}</p>
           <div className="actions">
-            <button type="button" className="button" onClick={() => actions.run({ type: "confirm", stageIds: [stage.id] }, { success: `You’re confirmed for ${name}.` })}>
+            <button type="button" className="button" onClick={() => actions.run({ type: "confirm", stageIds: [stage.id], seen: seenIn([stage]) }, { success: `You’re confirmed for ${name}.` })}>
               Confirm my place
             </button>
             <button type="button" className="button button-quiet" onClick={() => actions.run({ type: "leave-waitlist", stageId: stage.id }, { success: "No problem. The place goes to someone else." })}>
@@ -160,7 +177,7 @@ function StageStatus({ stage, plan }: { stage: Stage; plan: Plan }) {
             <button type="button" className="button" onClick={() => actions.run({ type: "join-waitlist", stageId: stage.id }, { success: "You’re on the waitlist." })}>
               Join waitlist
             </button>
-            <Link className="button button-quiet" href={`/explore?interest=${plan.interest}`}>See other times</Link>
+            <Link className="button button-quiet" href={exploreHref({ ...lookingFor(state), interests: [plan.interest] })}>See other times</Link>
           </div>
         </>
       ) : null;

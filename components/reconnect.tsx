@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { repeatHref } from "@/lib/domain/repeat";
 import { peopleAt } from "@/lib/domain/selectors";
 import type { Person, Plan } from "@/lib/domain/types";
 import { useFamilr } from "./familr-provider";
@@ -14,7 +15,13 @@ export function Reconnect({ plan }: { plan: Plan }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const answer = state.reconnections[plan.id];
   const people = peopleAt(state, plan);
-  const again = <Link className="button button-outline" href={`/create?repeat=${plan.id}`}>Plan another one</Link>;
+  const next = repeatHref(state, plan);
+  const again = (
+    <>
+      {next.startsWith("/plans/") ? <Link className="button button-outline" href={next}>See the next one</Link> : null}
+      <Link className={next.startsWith("/plans/") ? "button button-quiet" : "button button-outline"} href={`/create?repeat=${plan.id}`}>Plan another one</Link>
+    </>
+  );
 
   if (people.length === 0) return <section className="panel"><h2>You did this one</h2>{again}</section>;
 

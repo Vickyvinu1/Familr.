@@ -11,6 +11,8 @@ type Props = {
   /** Someone is part-way through something, and it continues afterwards */
   continues: boolean;
   onRegister: (name: string, adult: boolean) => Promise<Result>;
+  /** An email is on its way, and may be opened in another tab */
+  onSent: () => void;
   onClose: () => void;
 };
 
@@ -18,7 +20,7 @@ type Props = {
 const HAS_CODE = Boolean(process.env.NEXT_PUBLIC_SIGN_IN_CODE);
 
 /** Email, then the link or code in it, then a first name. The demo starts at the name. */
-export function RegisterDialog({ account, signedIn, continues, onRegister, onClose }: Props) {
+export function RegisterDialog({ account, signedIn, continues, onRegister, onSent, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [email, setEmail] = useState("");
 
@@ -30,7 +32,7 @@ export function RegisterDialog({ account, signedIn, continues, onRegister, onClo
   const step = !account || signedIn ? "name" : email ? "code" : "email";
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby="register-title" onClose={onClose}>
-      {step === "email" ? <EmailStep account={account!} onSent={setEmail} onCancel={close} continues={continues} /> : null}
+      {step === "email" ? <EmailStep account={account!} onSent={(address) => { onSent(); setEmail(address); }} onCancel={close} continues={continues} /> : null}
       {step === "code" && !HAS_CODE ? <LinkStep email={email} onChangeEmail={() => setEmail("")} onCancel={close} /> : null}
       {step === "code" && HAS_CODE ? <CodeStep account={account!} email={email} onChangeEmail={() => setEmail("")} /> : null}
       {step === "name" ? <NameStep live={Boolean(account)} continues={continues} onRegister={onRegister} onCancel={close} /> : null}

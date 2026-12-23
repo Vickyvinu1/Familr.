@@ -2,59 +2,71 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BUDGETS, COMPANY, INTERESTS, LOCALITIES, type Interest, type Preferences } from "@/lib/domain/types";
-import { exploreHref } from "@/lib/preferences";
+import { AVAILABILITY, BUDGETS, COMPANY, LOCALITIES, NO_PREFERENCES, type Preferences } from "@/lib/domain/types";
+import { destination, toggleWant, WANTS, wantsIn, type Want } from "@/lib/domain/wants";
+import { isBlank } from "@/lib/preferences";
 import { useFamilr } from "./familr-provider";
 import { SelectField } from "./fields";
-
-const WANTS: Record<Interest, string> = {
-  badminton: "Playing badminton again",
-  food: "Food that tastes familiar",
-  walks: "A green place to walk",
-  games: "Board games around a table",
-};
+import { FoodFields } from "./food-fields";
 
 export function WelcomeForm() {
   const router = useRouter();
-  const { actions } = useFamilr();
-  const [choices, setChoices] = useState<Preferences>({ interest: null, locality: null, company: "any", budget: "any" });
-  const set = (change: Partial<Preferences>) => setChoices((current) => ({ ...current, ...change }));
-
-  function show(preferences: Preferences) {
-    actions.run({ type: "set-preferences", preferences });
-    router.push(exploreHref(preferences));
-  }
+  const { state, actions } = useFamilr();
+  // What someone told us before stays until they change it here
+  const [edited, setEdited] = useState<Preferences | null>(null);
+  const choices = edited ?? state.preferences;
+  const set = (change: Partial<Preferences>) => setEdited({ ...choices, ...change });
+  const chosen = wantsIn(choices);
 
   return (
     <form
       className="stack"
       onSubmit={(event) => {
         event.preventDefault();
-        show(choices);
+        actions.run({ type: "set-preferences", preferences: choices });
+        actions.track("onboarding_completed", { surface: "welcome", category: choices.interests.length === 1 ? choices.interests[0]! : choices.interests.length ? "several" : "any" });
+        router.push(destination(choices));
       }}
     >
       <fieldset className="wants">
-        <legend className="visually-hidden">What you’d like back in your week</legend>
-        {(Object.keys(INTERESTS) as Interest[]).map((interest) => (
-          <label key={interest} className="want">
-            <input type="radio" name="interest" checked={choices.interest === interest} onChange={() => set({ interest })} />
-            <span>{WANTS[interest]}</span>
+        <legend className="visually-hidden">What you’d like back in your week. Choose as many as you like.</legend>
+        {(Object.keys(WANTS) as Want[]).map((want) => (
+          <label key={want} className="want">
+            <input type="checkbox" checked={chosen.includes(want)} onChange={() => setEdited(toggleWant(choices, want))} />
+            <span>{WANTS[want]}</span>
           </label>
         ))}
       </fieldset>
       <details className="more-choices">
-        <summary>Add your area, company or budget</summary>
+        <summary>Add your area, company, budget or free time</summary>
         <div className="field-row">
           <SelectField label="Area" value={choices.locality ?? ""} options={LOCALITIES} empty="Anywhere" onChange={(value) => set({ locality: value || null })} />
           <SelectField label="Company" value={choices.company} options={COMPANY} onChange={(value) => set({ company: value || "any" })} />
           <SelectField label="Budget each time" value={choices.budget} options={BUDGETS} onChange={(value) => set({ budget: value || "any" })} />
+          <SelectField label="When you’re free" value={choices.availability} options={AVAILABILITY} onChange={(value) => set({ availability: value || "any" })} />
         </div>
       </details>
+      {choices.interests.includes("food") ? (
+        <details className="more-choices">
+          <summary>Say what kind of food</summary>
+          <FoodFields value={choices.food} onChange={(food) => set({ food })} />
+        </details>
+      ) : null}
       <div className="actions">
         <button className="button" type="submit">Show what fits</button>
-        <button className="button button-quiet" type="button" onClick={() => show({ interest: null, locality: null, company: "any", budget: "any" })}>
+        <button
+          className="button button-quiet"
+          type="button"
+          onClick={() => {
+            // Looking around doesn’t undo what someone told us before
+            actions.run({ type: "set-search", preferences: NO_PREFERENCES });
+            actions.track("onboarding_skipped", { surface: "welcome" });
+            router.push("/explore");
+          }}
+        >
           Skip and look around
         </button>
+        {isBlank(choices) ? null : <button className="button button-quiet" type="button" onClick={() => { setEdited(NO_PREFERENCES); actions.run({ type: "set-preferences", preferences: NO_PREFERENCES }); }}>Clear my choices</button>}
       </div>
     </form>
   );

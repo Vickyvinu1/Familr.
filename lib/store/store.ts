@@ -1,6 +1,7 @@
 import { DEMO_CONTENT, initialState } from "@/lib/demo/catalogue";
 import { initialSocial } from "@/lib/demo/social";
 import { transition } from "@/lib/domain/transition";
+import { repairPreferences } from "@/lib/preferences";
 import type { Command, Content, Result, State } from "@/lib/domain/types";
 
 const KEY = "familr:v1";
@@ -34,7 +35,8 @@ export function parseState(raw: string | null): State | null {
     const complete = Object.entries(template).every(([name, sample]) => {
       const saved = value[name];
       // Added after the first release, so older saved states don’t have it
-      if (saved === undefined && ["time", "offerEnds", "social"].includes(name)) return true;
+      if (saved === undefined && ["time", "offerEnds", "social", "dismissed"].includes(name)) return true;
+      if (name === "search") return true;
       if (name === "member") return saved === null || (isObject(saved) && typeof saved.name === "string");
       if (Array.isArray(sample)) return Array.isArray(saved);
       if (isObject(sample)) return isObject(saved);
@@ -42,7 +44,11 @@ export function parseState(raw: string | null): State | null {
     });
     if (!complete || value.version !== template.version) return null;
     const social = { ...initialSocial(), ...(value.social as object) };
-    return { ...initialState(), ...value, social, ...DEMO_CONTENT };
+    return {
+      ...initialState(), ...value, social, ...DEMO_CONTENT,
+      preferences: repairPreferences(value.preferences),
+      search: isObject(value.search) ? repairPreferences(value.search) : null,
+    };
   } catch {
     return null;
   }

@@ -10,12 +10,13 @@ import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { demandTotals } from "@/lib/domain/demand";
 import { search } from "@/lib/domain/fit";
+import { forMood, MOODS, nextActions, type Action, type Mood } from "@/lib/domain/next";
 import { ahead, keepsakes, totalOutings } from "@/lib/domain/progress";
 import { attendedPlans, findOuting, findPlan, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
 import { formatDate, formatRange, formatShortDate } from "@/lib/domain/time";
 import { INTERESTS, type Plan, type State } from "@/lib/domain/types";
-import { quietSince, suggestWeek } from "@/lib/domain/week";
+import { suggestWeek } from "@/lib/domain/week";
 import { exploreHref } from "@/lib/preferences";
 import { sceneFor } from "@/lib/scenes";
 import { Account } from "./account";
@@ -25,6 +26,7 @@ import { InterestTiles } from "./interest-tiles";
 import { Loading } from "./loading";
 import { AheadCard, NextCard, PastCard } from "./plan-cards";
 import { OutingPreview, PlanPreview } from "./previews";
+import { formatMoment } from "./when";
 import { Scene } from "./scene";
 
 const FIRST_SHOWN = 6;
@@ -38,13 +40,14 @@ export function Home() {
 
   const { social, member } = state;
   const coming = ahead(state);
-  const next = coming.find(({ status }) => status !== "cancelled") ?? coming[0];
-  const later = coming.filter((item) => item !== next);
+  const { lead, more } = nextActions(state);
+  const next = [lead, ...more].find(({ ahead: item }) => item)?.ahead;
+  const later = coming.filter((item) => item !== next && item.key !== next?.key);
+  const guided = new Set([lead, ...more].flatMap(({ item }) => item?.id ?? []));
   const past = keepsakes(state);
   const been = attendedPlans(state);
-  const ideas = member ? suggestWeek(state) : [];
-  const quiet = member ? quietSince(state) : null;
-  const known = new Set([...coming, ...ideas].flatMap(({ plan, outing }) => (plan ?? outing)!.id).concat(been.map(({ id }) => id)));
+  const ideas = member ? suggestWeek(state).filter(({ plan, outing }) => !guided.has((plan ?? outing)!.id)) : [];
+  const known = new Set([...coming, ...ideas].flatMap(({ plan, outing }) => (plan ?? outing)!.id).concat(been.map(({ id }) => id), [...guided]));
   const found = search(state, state.preferences);
   const plans = found.plans.filter((plan) => !known.has(plan.id)).slice(0, 2);
   const outings = found.outings.filter((outing) => !known.has(outing.id)).slice(0, 3 - plans.length);
@@ -53,8 +56,11 @@ export function Home() {
     const item = plan && isPast(state, plan) ? undefined : (plan ?? findOuting(state, id));
     return item ?? [];
   });
-  const waiting = <Waiting past={been} />;
-  const hasWaiting = waitingRows(state, been).length > 0;
+  // An answer the guidance already asks for isn’t asked for twice
+  const unasked = been.filter(({ id }) => !guided.has(id));
+  const waiting = <Waiting past={unasked} />;
+  const hasWaiting = waitingRows(state, unasked).length > 0;
+  const others = more.filter(({ ahead: item }) => !item);
 
   return (
     <div className="page home">
@@ -63,6 +69,7 @@ export function Home() {
         {next ? <p className="lede">{next.status === "alone" ? "You’ve set aside" : "Your next plan is on"} {formatDate(next.date)}.</p> : null}
       </header>
 
+      {lead.ahead ? null : <Lead action={lead} />}
       {next ? (
         <div className={hasWaiting ? "home-top" : undefined}>
           <section>
@@ -71,18 +78,19 @@ export function Home() {
           </section>
           {waiting}
         </div>
-      ) : (
-        <>
-          <section className="first">
-            <Scene name="first-day" sizes="(min-width: 1024px) 34rem, 100vw" priority />
-            <div className="first-words">
-              <h2>{past.length ? "What would you enjoy next?" : "What would you enjoy first?"}</h2>
-              <p>Pick one. You can go alone or with a few others, and nothing is booked until you say so.</p>
-              <InterestTiles value={null} onChange={(interest) => { if (interest) router.push(exploreHref({ ...state.preferences, interest })); }} />
-            </div>
-          </section>
-          {waiting}
-        </>
+      ) : waiting}
+      {others.length ? <ul className="also">{others.map((action) => <Also key={action.key} action={action} />)}</ul> : null}
+      <MoodPicker />
+
+      {next ? null : (
+        <section className="first">
+          <Scene name="first-day" sizes="(min-width: 1024px) 34rem, 100vw" />
+          <div className="first-words">
+            <h2>{past.length ? "What would you enjoy next?" : "What would you enjoy first?"}</h2>
+            <p>Pick one. You can go alone or with a few others, and nothing is booked until you say so.</p>
+            <InterestTiles value={[]} onToggle={(interest) => router.push(exploreHref({ ...state.preferences, interests: [interest] }))} />
+          </div>
+        </section>
       )}
 
       {member ? <Dashboard onDay={() => flushSync(() => setAll(true))} /> : null}
@@ -99,17 +107,6 @@ export function Home() {
         <section>
           <div className="heading-row"><h2>Familiar so far</h2>{past.length > PAST_SHOWN ? <Link className="text-link" href="/journey">See all {totalOutings(state)} times out</Link> : null}</div>
           <ul className="keepsakes keepsakes-row" tabIndex={0} aria-label="Where you’ve been, latest first">{past.slice(0, PAST_SHOWN).map((item) => <PastCard key={item.key} item={item} />)}</ul>
-        </section>
-      ) : null}
-
-      {quiet ? (
-        <section className="panel">
-          <h2>It’s been a while since {lowerFirst(quiet.title)}</h2>
-          <p>Fancy that again, or has what you enjoy changed?</p>
-          <div className="actions">
-            <Link className="button" href={quiet.href}>Do it again</Link>
-            <Link className="button button-quiet" href="/explore">Look for something else</Link>
-          </div>
         </section>
       ) : null}
 
@@ -142,12 +139,13 @@ export function Home() {
             {plans.map((plan) => <PlanPreview key={plan.id} plan={plan} />)}
             {outings.map((outing) => <OutingPreview key={outing.id} outing={outing} />)}
           </ul>
-          {plans.length + outings.length === 0 ? <p>Nothing matches your last filters. Changing the budget or company usually helps.</p> : null}
+          {plans.length + outings.length === 0 ? <p>Nothing else fits your usual choices. You can widen them on Explore.</p> : null}
         </section>
       )}
       <div className="links">
         <Link href={exploreHref(state.preferences)}>See everything on Explore</Link>
         <Link href="/ask">Not sure? Talk it through</Link>
+        <Link href="/">Change what you’re looking for</Link>
       </div>
 
       {saved.length ? (
@@ -180,6 +178,58 @@ export function Home() {
       ) : null}
       {meta.live ? <Account /> : null}
     </div>
+  );
+}
+
+/** The one thing to do next */
+function Lead({ action }: { action: Action }) {
+  const { actions } = useFamilr();
+  const { key, title, text, href, link, item, deadline, dismissible, kind } = action;
+  return (
+    <article className="next-card lead" data-kind={kind} aria-label="What to do next">
+      {item ? <Scene name={sceneFor(item)} sizes="(min-width: 1024px) 24rem, 100vw" priority /> : null}
+      <div className="next-words">
+        {kind === "match" ? <p className="muted">One that could suit you</p> : null}
+        <h2>{title}</h2>
+        <p>{text}</p>
+        {deadline ? <p className="status status-offer">Yours until {formatMoment(deadline)}</p> : null}
+        <div className="actions">
+          <Link className="button" href={href}>{link}</Link>
+          {kind === "returning" ? <Link className="button button-quiet" href="/">Change what I’m looking for</Link> : null}
+          {dismissible ? <button type="button" className="button button-quiet" aria-label={`Not now: ${title}`} onClick={() => actions.run({ type: "dismiss", key })}>Not now</button> : null}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Also({ action: { key, title, text, href, link, dismissible } }: { action: Action }) {
+  const { actions } = useFamilr();
+  return (
+    <li>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <div className="actions">
+        <Link className="button button-outline" href={href}>{link}</Link>
+        {dismissible ? <button type="button" className="button button-quiet" aria-label={`Not now: ${title}`} onClick={() => actions.run({ type: "dismiss", key })}>Not now</button> : null}
+      </div>
+    </li>
+  );
+}
+
+/** Lives on this page only. How someone feels today isn’t saved anywhere. */
+function MoodPicker() {
+  const { state } = useFamilr();
+  const [mood, setMood] = useState<Mood | null>(null);
+  const action = mood ? forMood(state, mood) : null;
+  return (
+    <section className="mood">
+      <h2>What feels right today?</h2>
+      <div className="actions" role="group" aria-label="What feels right today?">
+        {(Object.keys(MOODS) as Mood[]).map((each) => <button key={each} type="button" className="button button-outline" aria-pressed={mood === each} onClick={() => setMood(mood === each ? null : each)}>{MOODS[each]}</button>)}
+      </div>
+      <div aria-live="polite">{action ? <ul className="also"><Also action={{ ...action, dismissible: false }} /></ul> : <p className="muted">Pick one for an idea. We don’t keep this.</p>}</div>
+    </section>
   );
 }
 

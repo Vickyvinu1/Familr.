@@ -6,6 +6,9 @@ export function addDays(iso: string, days: number): string {
   return new Date(toDate(iso).getTime() + days * DAY).toISOString().slice(0, 10);
 }
 
+/** 0 is Sunday. A date is already a day in Bengaluru, so no time zone can shift it. */
+export const weekdayOf = (iso: string) => toDate(iso).getUTCDay();
+
 /** The first given weekday strictly after a date. 0 is Sunday. */
 export function nextWeekday(iso: string, weekday: number): string {
   const gap = (weekday - toDate(iso).getUTCDay() + 7) % 7 || 7;
@@ -42,3 +45,10 @@ export function formatRange(start: string, end: string): string {
   const sameHalf = from.slice(-2) === to.slice(-2);
   return `${sameHalf ? from.slice(0, -3) : from}–${to}`;
 }
+
+/** Now, or a date and time in Bengaluru, as a moment that can be compared with the database’s */
+export const instantOf = (date: string, time: string) => Date.parse(`${date}T${time}:00+05:30`);
+export const minutesBetween = (start: string, end: string) => {
+  const [from, to] = [start, end].map((time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
+  return to! - from!;
+};

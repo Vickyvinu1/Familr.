@@ -1,12 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Command, PlanDraft, Preferences, Result, State } from "@/lib/domain/types";
+import { NO_PREFERENCES, type Command, type PlanDraft, type Result, type State } from "@/lib/domain/types";
 import type { Store } from "@/lib/store/store";
-import { exploreHref, readPreferences } from "@/lib/preferences";
+import { LOCAL_COMMANDS, transition } from "@/lib/domain/transition";
+import { dropIntent } from "@/lib/intent";
+import { readPreferences, repairPreferences } from "@/lib/preferences";
 import { getClient } from "./client";
 import { emptySocial, readRows, toInstant, toState } from "./read";
+import { sendEvent } from "./measure";
 
 const KEY = "familr:preferences";
-const NO_PREFERENCES: Preferences = { interest: null, locality: null, company: "any", budget: "any" };
 const TRY_AGAIN = "That didn’t work. Check your connection and try again.";
 
 /** Before the database has answered. Pages show that they are loading. */
@@ -23,7 +25,7 @@ type Account = {
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<string | null>;
 };
-export type LiveStore = Store & { account: Account; watchSession: () => () => void };
+export type LiveStore = Store & { account: Account; watchSession: () => () => void; measure: typeof sendEvent };
 
 const failed = (message: string): Result => ({ ok: false, error: { message } });
 
@@ -56,12 +58,34 @@ export function readable(error: { code?: string; message: string }): string {
 
 const planRow = (draft: PlanDraft) => ({
   title: draft.title, interest: draft.interest, locality: draft.locality, format: draft.format,
+  details: draft.details ?? {}, repeats: draft.repeats ? Number(draft.repeats) : null,
   circle_id: draft.circleId ? Number(draft.circleId) : null, free_places: draft.freePlaces ?? 0, weeks: draft.weeks ?? 1,
   stages: draft.stages.map(({ date, start, end, cost, ...stage }) => ({
     title: stage.title, venue: stage.venue, capacity: stage.capacity,
     starts_at: toInstant(date, start), ends_at: toInstant(date, end),
-    cost_kind: cost.kind, amount_rupees: cost.kind === "free" ? 0 : cost.amount,
+    cost_kind: cost.kind, amount_rupees: cost.kind === "free" ? 0 : cost.amount, venue_status: stage.venueStatus ?? null,
   })),
+});
+
+type Own = Pick<State, "preferences" | "search" | "dismissed">;
+const NOTHING: Own = { preferences: NO_PREFERENCES, search: null, dismissed: [] };
+/** What this browser remembers for its visitor. The first version kept only the filters, written like a link. */
+export function parseOwn(saved: string | null): Own {
+  if (!saved) return NOTHING;
+  if (!saved.startsWith("{")) return { ...NOTHING, preferences: readPreferences(new URLSearchParams(saved)) ?? NO_PREFERENCES };
+  const { preferences, search, dismissed } = JSON.parse(saved) as Record<string, unknown>;
+  return {
+    preferences: repairPreferences(preferences),
+    search: search ? repairPreferences(search) : null,
+    dismissed: Array.isArray(dismissed) ? dismissed.filter((key) => typeof key === "string") : [],
+  };
+}
+
+/** What anyone may see, straight away, while the database answers for the person who is left. */
+export const asGuest = (state: State): State => ({
+  ...emptyState(), today: state.today, time: state.time, outings: state.outings,
+  plans: state.plans.filter((plan) => !plan.circleId && !plan.cancelled && plan.stages.every((stage) => !state.stages[stage.id])).map((plan) => ({ ...plan, attendeeIds: [] })),
+  social: { ...emptySocial(), communities: state.social.communities.map((community) => ({ ...community, joined: false })) },
 });
 
 /** Sends one command. The database decides whether it is allowed. */
@@ -73,7 +97,10 @@ export async function send(client: SupabaseClient, state: State, command: Comman
     case "register":
       return client.rpc("register", { first_name: command.name, adult: command.adult });
     case "confirm":
-      return client.rpc("confirm_places", { stage_ids: command.stageIds.map(Number), free: command.free ?? false });
+      return client.rpc("confirm_places", {
+        stage_ids: command.stageIds.map(Number), free: command.free ?? false,
+        seen: command.seen?.map(({ stageId, date, start, cost }) => ({ stage_id: Number(stageId), starts_at: toInstant(date, start), cost_kind: cost.kind, amount_rupees: cost.kind === "free" ? 0 : cost.amount })) ?? null,
+      });
     case "join-waitlist":
       return client.rpc("join_waitlist", { stage_id: Number(command.stageId) });
     case "leave-waitlist":
@@ -97,6 +124,8 @@ export async function send(client: SupabaseClient, state: State, command: Comman
     case "log-visit":
       return client.from("visits").upsert({ member_id: await own(), outing_id: command.outingId }, ignoreRepeats);
     case "set-preferences":
+    case "set-search":
+    case "dismiss":
     case "demo-advance":
     case "demo-release-place":
       return refuse("That only works in the demo.");
@@ -115,19 +144,28 @@ export function createLiveStore(): LiveStore {
     listeners.forEach((listener) => listener());
   };
 
-  function readSaved(): Preferences {
+  function readSaved(): Own {
     try {
-      const saved = localStorage.getItem(KEY);
-      return (saved && readPreferences(new URLSearchParams(saved))) || NO_PREFERENCES;
+      return parseOwn(localStorage.getItem(KEY));
     } catch {
-      return NO_PREFERENCES;
+      return { preferences: state.preferences, search: state.search ?? null, dismissed: state.dismissed ?? [] };
     }
+  }
+  /** Nothing of the last person stays on the screen or in the browser */
+  function forget() {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      // Nothing was kept
+    }
+    dropIntent(() => localStorage);
+    set(asGuest(state));
   }
   /** One at a time, so an older answer can’t replace a newer one. */
   function load(): Promise<void> {
     const next = loading.catch(() => {}).then(async () => {
       const rows = await readRows(await getClient());
-      set(toState(rows, readSaved(), Date.now()));
+      set({ ...toState(rows, NO_PREFERENCES, Date.now()), ...readSaved() });
     });
     loading = next;
     return next;
@@ -155,15 +193,19 @@ export function createLiveStore(): LiveStore {
       return () => listeners.delete(listener);
     },
     load,
+    measure: sendEvent,
     dispatch(command) {
-      if (command.type !== "set-preferences") return dispatchLive(command);
+      if (!LOCAL_COMMANDS.has(command.type)) return dispatchLive(command);
+      const result = transition(state, command);
+      if (!result.ok) return result;
+      const { preferences, search, dismissed } = result.state;
       try {
-        localStorage.setItem(KEY, exploreHref(command.preferences).split("?")[1] ?? "");
+        localStorage.setItem(KEY, JSON.stringify({ preferences, search, dismissed }));
       } catch {
         // Kept in memory for this visit instead
       }
-      set({ ...state, preferences: command.preferences });
-      return { ok: true, state };
+      set(result.state);
+      return result;
     },
     watchSession() {
       let stopped = false;
@@ -172,6 +214,7 @@ export function createLiveStore(): LiveStore {
         if (stopped) return;
         const { data } = client.auth.onAuthStateChange((event) => {
           // Supabase holds a lock while it calls this, so the work has to wait
+          if (event === "SIGNED_OUT" && state.account) setTimeout(forget, 0);
           if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(() => void load().catch(() => {}), 0);
         });
         stop = () => data.subscription.unsubscribe();
@@ -203,6 +246,7 @@ export function createLiveStore(): LiveStore {
         }
       },
       async signOut() {
+        forget();
         await (await getClient()).auth.signOut({ scope: "local" });
         await load();
       },
@@ -211,6 +255,7 @@ export function createLiveStore(): LiveStore {
           const client = await getClient();
           const { error } = await client.rpc("delete_account");
           if (error) return readable(error);
+          forget();
           await client.auth.signOut({ scope: "local" });
           await load();
           return null;

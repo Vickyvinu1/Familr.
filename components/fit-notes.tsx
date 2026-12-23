@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { explainFit, goodForLine } from "@/lib/domain/fit";
+import { explainFit, goodForLine, lookingFor } from "@/lib/domain/fit";
 import type { Outing, Plan } from "@/lib/domain/types";
 import type { Explanation } from "@/lib/ai/explain";
 import { useFamilr } from "./familr-provider";
 
 export function FitNotes({ item, aiEnabled }: { item: Plan | Outing; aiEnabled: boolean }) {
   const { state } = useFamilr();
-  const { suits, consider } = explainFit(state, state.preferences, item);
+  const looking = lookingFor(state);
+  const { suits, consider } = explainFit(state, looking, item);
   return (
     <section className="fit">
       <h2>Is it for you?</h2>
@@ -20,7 +21,7 @@ export function FitNotes({ item, aiEnabled }: { item: Plan | Outing; aiEnabled: 
       ) : (
         <p>{goodForLine(item)} Choose an area, company or budget on Explore to see how it fits you.</p>
       )}
-      {aiEnabled ? <AiExplanation key={`${item.id}-${JSON.stringify(state.preferences)}`} planId={item.id} /> : null}
+      {aiEnabled ? <AiExplanation key={`${item.id}-${JSON.stringify(looking)}`} planId={item.id} /> : null}
     </section>
   );
 }
@@ -29,6 +30,7 @@ type Status = { step: "idle" | "loading" | "failed" } | { step: "done"; explanat
 
 function AiExplanation({ planId }: { planId: string }) {
   const { state } = useFamilr();
+  const { interests, locality, company, budget, availability } = lookingFor(state);
   const [status, setStatus] = useState<Status>({ step: "idle" });
 
   async function ask() {
@@ -37,7 +39,8 @@ function AiExplanation({ planId }: { planId: string }) {
       const response = await fetch("/api/explain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, preferences: state.preferences }),
+        // What someone eats stays here
+        body: JSON.stringify({ planId, preferences: { interests, locality, company, budget, availability } }),
       });
       if (!response.ok) throw new Error();
       setStatus({ step: "done", explanation: await response.json() });

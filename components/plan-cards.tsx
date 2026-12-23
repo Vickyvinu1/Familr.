@@ -6,6 +6,9 @@ import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMed
 import { PersonSimpleWalkIcon } from "@phosphor-icons/react/dist/ssr/PersonSimpleWalk";
 import { SunHorizonIcon } from "@phosphor-icons/react/dist/ssr/SunHorizon";
 import { XCircleIcon } from "@phosphor-icons/react/dist/ssr/XCircle";
+import { VENUE_STATUS } from "@/lib/domain/details";
+import { repeatHref } from "@/lib/domain/repeat";
+import { dayStatus, dayText } from "@/lib/domain/opening";
 import type { Ahead, Keepsake } from "@/lib/domain/progress";
 import { attended, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
@@ -38,11 +41,11 @@ const DateTab = ({ date }: { date: string }) => <span className="date-tab" aria-
 
 function When({ item: { plan, outing, date } }: { item: Ahead }) {
   const { state } = useFamilr();
-  if (outing) return <p>{formatShortDate(date)}, best {formatRange(outing.bestFrom, outing.bestTo)}<br />{LOCALITIES[outing.locality]}</p>;
+  if (outing) return <p>{formatShortDate(date)}, best {formatRange(outing.bestFrom, outing.bestTo)}<br />{LOCALITIES[outing.locality]}{dayStatus(outing, date).status === "closed" ? <span className="over-budget"><br />{dayText(outing, date)} Choose another day.</span> : null}</p>;
   const [first, ...rest] = plan!.stages;
   return (
     <p>
-      {formatShortDate(first.date)}, {formatRange(first.start, first.end)}<br />{first.venue}
+      {formatShortDate(first.date)}, {formatRange(first.start, first.end)}<br />{first.venue}{first.venueStatus ? <span className="muted"><br />{VENUE_STATUS[first.venueStatus]}</span> : null}
       {rest.map((stage) => {
         const mine = state.stages[stage.id];
         return mine && mine !== "cancelled" ? <span key={stage.id}><br />Then {stage.title.toLowerCase()}, {formatRange(stage.start, stage.end)}{mine === "waitlisted" ? " (waitlist)" : mine === "offered" ? " (a place opened)" : ""}</span> : null;
@@ -107,7 +110,7 @@ export function PastCard({ item }: { item: Keepsake }) {
         {times > 1 ? <span className="visit-suns" aria-hidden="true">{Array.from({ length: Math.min(times, 12) }, (_, index) => <i key={index} />)}</span> : null}
         {quote ? <blockquote>“{quote.body}” <cite>{quote.from}</cite></blockquote> : null}
         <p className="muted">{times > 1 ? "Last on " : ""}{formatShortDate(date)}{plan && plan.hostId !== "you" ? `, ${LOCALITIES[plan.locality]}` : ""}</p>
-        {plan && attended(state, plan) ? <Link className="again" href={`/create?repeat=${id}`} aria-label={`Do ${title} again`}>Do it again</Link> : outing ? <Link className="again" href={`/plans/${id}`} aria-label={`Go to ${title} again`}>Go again</Link> : null}
+        {plan && attended(state, plan) ? <Link className="again" href={repeatHref(state, plan)} aria-label={`Do ${title} again`}>Do it again</Link> : outing ? <Link className="again" href={`/plans/${id}`} aria-label={`Go to ${title} again`}>Go again</Link> : null}
       </div>
     </li>
   );

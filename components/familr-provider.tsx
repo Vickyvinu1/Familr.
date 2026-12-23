@@ -1,9 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { initialState } from "@/lib/demo/catalogue";
 import type { Command, State } from "@/lib/domain/types";
-import { transition } from "@/lib/domain/transition";
+import { GUEST_COMMANDS, LOCAL_COMMANDS, transition } from "@/lib/domain/transition";
+import { findStage } from "@/lib/domain/selectors";
+import { createTracker, INTERACTIONS, outcomesOf, type Event, type Track } from "@/lib/analytics/events";
+import { dropIntent, keepIntent, readIntent, takeIntent } from "@/lib/intent";
 import { LIVE } from "@/lib/live/client";
 import { createLiveStore, emptyState } from "@/lib/live/store";
 import { createStore } from "@/lib/store/store";
@@ -17,7 +21,7 @@ type RunOptions = {
 };
 type Notice = { id: number; tone: "success" | "error"; message: string };
 /** Without a command, someone chose to sign in and nothing follows */
-type Pending = { command: Command | null; options: RunOptions };
+type Pending = { id: string; command: Command | null; options: RunOptions; /** Where it began, when that was another tab */ from?: string };
 
 type FamilrContext = {
   state: State;
@@ -31,6 +35,8 @@ type FamilrContext = {
     signIn: () => void;
     signOut: () => void;
     deleteAccount: () => void;
+    /** Notes a step for familr’s own totals. Live, only with someone’s agreement. */
+    track: Track;
   };
   meta: {
     /** False until the saved state or the database has loaded */
@@ -54,7 +60,31 @@ const store = (live ?? demo)!;
 const serverState = LIVE ? emptyState() : initialState();
 const NOTICE_MS = 6000;
 const STALE_MS = 30_000;
-const GUEST_COMMANDS: Command["type"][] = ["register", "set-preferences", "demo-advance", "demo-release-place"];
+const storage = () => window.localStorage;
+/** The tab the person is looking at gets to finish first */
+const HIDDEN_WAIT_MS = 4000;
+/** Read before the sign-in code tidies the address */
+const arrivedByLink = typeof window !== "undefined" && LIVE && /[#?&](access_token|code|token_hash)=/.test(window.location.href);
+
+/** The demo keeps its events on the page, where tests can read them. Live, what came of a step is counted from the records instead. */
+function send(event: Event) {
+  if (live) {
+    if (INTERACTIONS.has(event.name)) void live.measure(event);
+    return;
+  }
+  const page = window as unknown as { familrEvents?: Event[] };
+  (page.familrEvents ??= []).push(event);
+}
+let tracker: Track | undefined;
+const track: Track = (...event) => {
+  tracker ??= createTracker({ mode: live ? "live" : "demo", visit: crypto.randomUUID(), now: Date.now, send });
+  tracker(...event);
+};
+const started = (command: Command) => {
+  if (command.type !== "confirm") return;
+  const plan = findStage(store.getState(), command.stageIds[0] ?? "")?.plan;
+  if (plan) track("join_started", { surface: "plan", category: plan.interest, plan: plan.id }, store.getState().member ? "member" : "guest");
+};
 
 export function FamilrProvider({ children }: { children: React.ReactNode }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, () => serverState);
@@ -64,6 +94,9 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const sending = useRef(false);
+  const sentEmail = useRef("");
+  const arrived = useRef(false);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
@@ -108,17 +141,21 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
     if (!live || !/[#&]error(_code)?=/.test(window.location.hash)) return;
     window.history.replaceState(null, "", window.location.pathname);
     notify("That link has expired or was already used. Ask for a new one.", "error");
-    setPending({ command: null, options: {} });
+    const kept = readIntent(storage, Date.now());
+    setPending(kept ? { id: kept.id, command: kept.command, options: { success: kept.success }, from: kept.from } : { id: "", command: null, options: {} });
   }, [notify]);
 
   const execute = useCallback(
     async (command: Command, { success, onDone }: RunOptions) => {
-      const saves = live !== null && command.type !== "set-preferences" && command.type !== "read";
+      const saves = live !== null && !LOCAL_COMMANDS.has(command.type) && command.type !== "read";
       // A second press while the first is on its way would only repeat it
       if (saves && sending.current) return;
       sending.current = saves;
+      const before = store.getState();
+      started(command);
       const result = await store.dispatch(command);
       if (saves) sending.current = false;
+      if (result.ok) outcomesOf(command, before, result.state).forEach(({ name, details, key }) => track(name, details, key));
       if (!result.ok) notify(result.error.message, "error");
       else {
         if (success) notify(success);
@@ -130,8 +167,9 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
 
   const run = useCallback(
     (command: Command, options: RunOptions = {}) => {
-      if (!store.getState().member && !GUEST_COMMANDS.includes(command.type)) setPending({ command, options });
-      else void execute(command, options);
+      if (store.getState().member || GUEST_COMMANDS.has(command.type)) return void execute(command, options);
+      started(command);
+      setPending({ id: crypto.randomUUID(), command, options });
     },
     [execute],
   );
@@ -140,14 +178,38 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
   const member = state.member;
   useEffect(() => {
     if (!pending || !member) return;
+    const { id, command, options, from } = pending;
+    track("auth_completed", { surface: "sign-in" });
     setPending(null);
-    if (pending.command) void execute(pending.command, pending.options);
-  }, [execute, member, pending]);
+    if (!command) return;
+    void (async () => {
+      // It was only kept if an email went out. Then the tab from that email may finish it instead.
+      if (live && readIntent(storage, Date.now())?.id === id) {
+        if (document.visibilityState === "hidden") await new Promise((resolve) => setTimeout(resolve, HIDDEN_WAIT_MS));
+        if (!(await takeIntent(storage, Date.now(), id))) return void load();
+      } else if (sentEmail.current === id) return void load();
+      if (from) router.push(from);
+      await execute(command, options);
+    })();
+  }, [execute, load, member, pending, router]);
+
+  // A member who opened the link in their email comes back to what they were doing, even in a new tab
+  useEffect(() => {
+    if (!arrivedByLink || !member || !ready || arrived.current) return;
+    arrived.current = true;
+    void takeIntent(storage, Date.now()).then((intent) => {
+      if (!intent) return;
+      router.push(intent.from);
+      void execute(intent.command, { success: intent.success });
+    });
+  }, [execute, member, ready, router]);
 
   // Someone who followed that link still has to give a name
   const needsName = Boolean(live && state.account && !member);
   useEffect(() => {
-    if (needsName) setPending((current) => current ?? { command: null, options: {} });
+    if (!needsName) return;
+    const kept = readIntent(storage, Date.now());
+    setPending((current) => current ?? (kept && arrivedByLink ? { id: kept.id, command: kept.command, options: { success: kept.success }, from: kept.from } : { id: "", command: null, options: {} }));
   }, [needsName]);
 
   const actions = useMemo<FamilrContext["actions"]>(
@@ -161,7 +223,12 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
       refresh() {
         if (live) void load();
       },
-      signIn: () => setPending({ command: null, options: {} }),
+      signIn() {
+        // Choosing to sign in starts afresh, so nothing older joins in
+        dropIntent(storage);
+        setPending({ id: "", command: null, options: {} });
+      },
+      track,
       async signOut() {
         await live?.account.signOut();
         notify("You’re signed out.");
@@ -190,7 +257,15 @@ export function FamilrProvider({ children }: { children: React.ReactNode }) {
           account={live?.account}
           signedIn={Boolean(state.account)}
           continues={pending.command !== null}
-          onClose={() => setPending(null)}
+          onSent={() => {
+            const { id, command, options, from } = pending;
+            if (!command) return;
+            if (keepIntent(storage, { id, command, from: from ?? `${window.location.pathname}${window.location.search}`, ...(options.success ? { success: options.success } : {}) }, Date.now())) sentEmail.current = id;
+          }}
+          onClose={() => {
+            if (pending.command) dropIntent(storage);
+            setPending(null);
+          }}
           onRegister={async (name, adult) => {
             const command: Command = { type: "register", name, adult };
             // The same checks as the demo, so mistakes show beside their field

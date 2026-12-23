@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { search } from "@/lib/domain/fit";
 import { POST_KINDS, type Community, type Post, type PostKind, type Reply } from "@/lib/domain/social-types";
+import { NO_PREFERENCES } from "@/lib/domain/types";
 import { communityScene } from "@/lib/scenes";
 import { Avatar } from "./avatar";
 import { ConfirmButton } from "./confirm-button";
@@ -30,7 +31,7 @@ export function CommunityPage({ id }: { id: string }) {
   }
   const blocked = new Set(state.social.blocked.map((person) => person.id));
   const posts = state.social.posts.filter((post) => post.communityId === id && !blocked.has(post.authorId));
-  const plans = community.interest ? search(state, { interest: community.interest, locality: community.locality, company: "any", budget: "any" }).plans.slice(0, 2) : [];
+  const plans = community.interest ? search(state, { ...NO_PREFERENCES, interests: [community.interest], locality: community.locality }).plans.slice(0, 2) : [];
   return (
     <div className="page narrow">
       <PageHead scene={communityScene(community)} title={community.name}>

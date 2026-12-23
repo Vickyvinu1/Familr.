@@ -5,22 +5,23 @@ import { explainFit, search } from "@/lib/domain/fit";
 import { findPlan } from "@/lib/domain/selectors";
 import { formatRange, formatTime, nextWeekday } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
-import type { Preferences } from "@/lib/domain/types";
+import { NO_PREFERENCES, type Preferences } from "@/lib/domain/types";
 
 const prefs = (over: Partial<Preferences> = {}): Preferences => ({
-  interest: null, locality: null, company: "any", budget: "any", ...over,
+  ...NO_PREFERENCES, ...over,
 });
 const state = initialState();
 
 describe("search", () => {
   it("shows this week only, soonest first", () => {
     const { plans } = search(state, prefs());
-    expect(plans).toHaveLength(6);
+    expect(plans).toHaveLength(7);
     expect(plans[0]!.id).toBe("saturday-badminton-1");
   });
-  it("treats interest and budget as limits and area as a preference", () => {
-    const { plans } = search(state, prefs({ interest: "badminton", locality: "indiranagar" }));
-    expect(plans.map((plan) => plan.id)).toEqual(["weeknight-doubles-1", "saturday-badminton-1"]);
+  it("treats interest, budget and area as limits, and keeps other areas apart", () => {
+    const { plans, elsewhere } = search(state, prefs({ interests: ["badminton"], locality: "indiranagar" }));
+    expect(plans.map((plan) => plan.id)).toEqual(["weeknight-doubles-1"]);
+    expect(elsewhere.plans.map((plan) => plan.id)).toEqual(["saturday-badminton-1", "easy-badminton-1"]);
     expect(search(state, prefs({ budget: "free" })).plans.every((plan) => plan.stages[0].cost.kind === "free")).toBe(true);
   });
   it("leaves group plans out for someone going alone", () => {
@@ -34,7 +35,7 @@ describe("search", () => {
     expect(ids).toContain("sunday-dosa-1");
   });
   it("can find nothing", () => {
-    expect(search(state, prefs({ interest: "badminton", budget: "free" }))).toEqual({ plans: [], outings: [] });
+    expect(search(state, prefs({ interests: ["badminton"], budget: "free" }))).toEqual({ plans: [], outings: [], alone: [], unconfirmed: [], elsewhere: { plans: [], outings: [] } });
   });
 });
 
@@ -44,7 +45,7 @@ describe("explainFit", () => {
     expect(explainFit(state, prefs(), badminton).suits).toEqual([]);
   });
   it("gives reasons and trade-offs", () => {
-    const fit = explainFit(state, prefs({ interest: "badminton", locality: "hsr", company: "small", budget: "200" }), badminton);
+    const fit = explainFit(state, prefs({ interests: ["badminton"], locality: "hsr", company: "small", budget: "200" }), badminton);
     expect(fit.suits).toEqual([
       "It’s badminton, which you asked for.",
       "It’s in HSR Layout, the area you chose.",
@@ -60,7 +61,7 @@ describe("explainFit", () => {
   });
   it("works for independent outings", () => {
     const lap = OUTINGS.find((outing) => outing.id === "lake-lap")!;
-    expect(explainFit(state, prefs({ company: "alone" }), lap).suits).toContain("You can go alone, whenever you like.");
+    expect(explainFit(state, prefs({ company: "alone" }), lap).suits).toContain("You can go alone, whenever it’s open.");
   });
 });
 

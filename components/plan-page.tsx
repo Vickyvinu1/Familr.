@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { levelText, LEVELS } from "@/lib/domain/details";
+import { DIETS, foodFacts, tagsOf, type Diet } from "@/lib/domain/food";
+import { CHECK_HOURS, dayStatus, dayText, nextOpenDay, openDays } from "@/lib/domain/opening";
 import { attended, findOuting, findPlan, hostName, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
-import { addDays, formatDate, formatRange, formatShortDate, nextWeekday } from "@/lib/domain/time";
+import { addDays, formatDate, formatRange, formatShortDate } from "@/lib/domain/time";
 import { goodForLine } from "@/lib/domain/fit";
 import { LOCALITIES, type Outing, type Plan } from "@/lib/domain/types";
 import { sceneFor } from "@/lib/scenes";
@@ -23,9 +26,14 @@ import { SaveButton } from "./save-button";
 import { StageChoices } from "./stage-choices";
 
 export function PlanPage({ id, aiEnabled }: { id: string; aiEnabled: boolean }) {
-  const { state, meta } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const plan = findPlan(state, id);
   const outing = findOuting(state, id);
+  const interest = (plan ?? outing)?.interest;
+  const { track } = actions;
+  useEffect(() => {
+    if (meta.ready && interest) track("detail_viewed", { surface: "plan", category: interest, plan: id });
+  }, [id, interest, meta.ready, track]);
   if (plan) return <PlanDetail plan={plan} aiEnabled={aiEnabled} />;
   if (outing) return <OutingDetail outing={outing} aiEnabled={aiEnabled} />;
   if (!meta.ready) return <Loading />;
@@ -80,7 +88,10 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
             </section>
           )
         ) : (
-          <StageChoices plan={plan} />
+          <>
+            <AtAGlance plan={plan} />
+            <StageChoices plan={plan} />
+          </>
         )}
         {talk && !plan.cancelled ? <Link className="button button-outline" href={`/talk/plan-${plan.id}`}>Talk to the group</Link> : null}
         {mine && !past ? (
@@ -102,7 +113,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
             <h2>Before you go</h2>
             <dl className="facts">
               {goodForLine(plan) ? <><dt>Good for</dt><dd>{plan.goodFor}</dd></> : null}
-              <dt>Bring</dt><dd>{plan.bring}</dd>
+              <dt>Your host</dt><dd>{mine ? "You" : `${hostName(state, plan)}. familr doesn’t check who hosts are, so meet in public.`}</dd>
               <dt>Changing your mind</dt><dd>{plan.cancellation}</dd>
             </dl>
           </section>
@@ -114,6 +125,29 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
         {mine ? null : <Report kind="plan" id={plan.id} label="Report this plan" />}
       </div>
     </article>
+  );
+}
+
+/** What a first-timer needs to decide, above the button. A gap is said once, not filled in. */
+function AtAGlance({ plan }: { plan: Plan }) {
+  const { details = {} } = plan;
+  const levels = LEVELS[plan.interest];
+  const facts: Array<[string, string | undefined]> = [
+    ...(levels ? [[levels.label, levelText(plan.interest, details)] as [string, string | undefined]] : []),
+    ["First time?", details.firstTimers === undefined ? undefined : details.firstTimers ? "New people are welcome" : "Better if you’ve done this before"],
+    ["Bring", plan.bring || undefined],
+    ["Look for", details.landmark],
+    ["Getting in", details.access],
+    ...(plan.interest === "food" ? [["Food", foodFacts(plan).join(". ") || undefined] as [string, string | undefined]] : []),
+  ];
+  const unknown = facts.flatMap(([name, value]) => (value ? [] : [{ Bring: "what to bring", "Look for": "a landmark", "Getting in": "how easy it is to get in", "First time?": "if it suits a first time", Food: "what cuisine it is" }[name] ?? name.toLowerCase()]));
+  return (
+    <section className="glance">
+      <h2>At a glance</h2>
+      <dl>{facts.map(([name, value]) => (value ? <div key={name}><dt>{name}</dt><dd>{value}</dd></div> : null))}</dl>
+      {unknown.length ? <p className="muted">The host hasn’t said yet: {new Intl.ListFormat("en-IN").format(unknown)}.</p> : null}
+      <p className="muted">{plan.cancellation}</p>
+    </section>
   );
 }
 
@@ -168,10 +202,12 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
             <dt>Best time</dt><dd>{formatRange(outing.bestFrom, outing.bestTo)}</dd>
             <dt>Takes about</dt><dd>{outing.minutes}&nbsp;minutes</dd>
             <dt>Cost</dt><dd>{costText(outing.cost)}</dd>
-            {outing.place ? <><dt>Open</dt><dd>{outing.place.hours}</dd><dt>Address</dt><dd>{outing.place.address}</dd></> : null}
+            <dt>Listed hours</dt><dd>{outing.place ? <>{outing.place.hours}<br /></> : null}{openDays(outing)}.{dayStatus(outing, state.today).status === "unknown" ? "" : ` ${dayText(outing, state.today)}`}</dd>
+            {outing.place ? <><dt>Address</dt><dd>{outing.place.address}</dd></> : null}
             <dt>Area</dt><dd>{LOCALITIES[outing.locality]}</dd>
             <dt>Good to know</dt><dd>{outing.tip}</dd>
           </dl>
+          {outing.interest === "food" ? <FoodNotes outing={outing} /> : null}
           {outing.place ? <p className="hint">Details from <a href={outing.place.source.url} target="_blank" rel="noreferrer">{outing.place.source.name}</a>, checked online on {formatShortDate(outing.place.checkedOn)}. We haven’t visited yet, and hours change, so check before you set out.</p> : null}
         </section>
       </div>
@@ -179,16 +215,32 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
   );
 }
 
+function FoodNotes({ outing }: { outing: Outing }) {
+  const known = foodFacts(outing);
+  const { diets } = tagsOf(outing);
+  const unknown = (Object.keys(DIETS) as Diet[]).filter((diet) => !diets?.[diet]).map((diet) => DIETS[diet].toLowerCase());
+  return (
+    <div>
+      <h3>About the food</h3>
+      {known.length ? <ul>{known.map((fact) => <li key={fact}>{fact}</li>)}</ul> : null}
+      <p className="muted">{unknown.length ? `We don’t know if it’s ${new Intl.ListFormat("en-IN", { type: "disjunction" }).format(unknown)}. ` : ""}Call to check anything you need. We can’t promise food is safe for an allergy.</p>
+    </div>
+  );
+}
+
 /** Putting a solo visit in the week makes it likelier to happen */
 function PlanOuting({ outing }: { outing: Outing }) {
   const { state, actions } = useFamilr();
-  const [date, setDate] = useState(() => nextWeekday(state.today, 6));
+  const [date, setDate] = useState(() => nextOpenDay(outing, state, addDays(state.today, 1)) ?? addDays(state.today, 1));
+  const closed = dayStatus(outing, date).status === "closed";
+  const other = nextOpenDay(outing, state, addDays(date, 1)) ?? nextOpenDay(outing, state);
   const planned = state.social.intentions.filter(({ outingId, date: on }) => outingId === outing.id && on >= state.today);
   return (
     <>
       {planned.map(({ date: on }) => (
         <p key={on}>
           On your week for {formatShortDate(on)}.{" "}
+          <Clash outing={outing} on={on} />
           <button type="button" className="button button-quiet" onClick={() => actions.run({ type: "unplan-outing", outingId: outing.id, date: on }, { success: "It’s off your week." })}>Take it off</button>
         </p>
       ))}
@@ -196,9 +248,35 @@ function PlanOuting({ outing }: { outing: Outing }) {
         <summary>Pick a day for it</summary>
         <form onSubmit={(event) => { event.preventDefault(); actions.run({ type: "plan-outing", outingId: outing.id, date }, { success: `It’s on your week for ${formatShortDate(date)}.` }); }}>
           <TextField label="Day" type="date" path="outing-date" value={date} min={state.today} max={addDays(state.today, 28)} onValue={setDate} />
+          <p className="hint" aria-live="polite">{dayText(outing, date)}{dayStatus(outing, date).status === "open" ? ` ${CHECK_HOURS}, as they can change.` : ""}</p>
+          {closed && other ? <button type="button" className="button button-quiet" onClick={() => setDate(other)}>Try {formatShortDate(other)}</button> : null}
           <button className="button button-outline" type="submit">Add to my week</button>
         </form>
       </details>
     </>
+  );
+}
+
+/** A day someone chose has turned out to be shut. It only moves if they say so. */
+function Clash({ outing, on }: { outing: Outing; on: string }) {
+  const { state, actions } = useFamilr();
+  if (dayStatus(outing, on).status !== "closed") return null;
+  const other = nextOpenDay(outing, state, addDays(on, 1)) ?? nextOpenDay(outing, state);
+  return (
+    <span className="over-budget">
+      {dayText(outing, on)}{" "}
+      {other ? (
+        <button
+          type="button"
+          className="button button-outline"
+          onClick={() => actions.run({ type: "plan-outing", outingId: outing.id, date: other }, {
+            success: `Moved to ${formatShortDate(other)}.`,
+            onDone: () => actions.run({ type: "unplan-outing", outingId: outing.id, date: on }),
+          })}
+        >
+          Move it to {formatShortDate(other)}
+        </button>
+      ) : null}
+    </span>
   );
 }
