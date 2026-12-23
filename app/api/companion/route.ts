@@ -1,8 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { createCompanion, parseCompanionRequest } from "@/lib/ai/companion";
-
-const TIMEOUT_MS = 20_000;
-let companion: ReturnType<typeof createCompanion> | undefined;
+import { createAsk, geminiMode } from "@/lib/ai/gemini";
 
 /** Members only, and the database counts how often each one asks. */
 async function mayAsk(request: Request): Promise<boolean> {
@@ -15,14 +12,10 @@ async function mayAsk(request: Request): Promise<boolean> {
 }
 
 export async function POST(request: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "not_configured" }, { status: 503 });
+  if (geminiMode() === "off") return Response.json({ error: "not_configured" }, { status: 503 });
   const body = parseCompanionRequest(await request.json().catch(() => null));
   if (!body) return Response.json({ error: "invalid_request" }, { status: 400 });
   if (!(await mayAsk(request).catch(() => false))) return Response.json({ error: "not_allowed" }, { status: 403 });
-  if (!companion) {
-    const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 });
-    companion = createCompanion((params) => client.beta.messages.create(params));
-  }
-  const advice = await companion(body);
+  const advice = await createCompanion(createAsk(process.env.GEMINI_API_KEY!.trim()))(body);
   return advice ? Response.json(advice) : Response.json({ error: "unavailable" }, { status: 502 });
 }

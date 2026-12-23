@@ -43,4 +43,6 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 
 **Recommendations from circles, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: members recommend a place to a circle, and the circle sees it first when they search for that category. Human edits: none yet. Idea by Vinayak. Verification: database rules, unit and demo browser tests, screenshots reviewed by Claude. No product AI prompt changed.
 
+**The assistant, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: “Talk it through” on Gemini 3.5 Flash-Lite, with questions, directions and approved notes. The prompt the product sends is `SYSTEM` in `lib/ai/companion.ts`, rewritten for this. Human edits: none yet.
+
 For each new entry include tool, purpose, prompt, result, human edits and verification.

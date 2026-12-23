@@ -3,6 +3,7 @@ import type { FoodChoice, FoodTags } from "./food";
 import type { Opening } from "./opening";
 import type { MyPlace, PlaceCommand } from "./places";
 import type { Tip, TipCommand } from "./tips";
+import type { TasteCommand } from "./tastes";
 import type { Social, SocialCommand } from "./social-types";
 import type { Want } from "./wants";
 
@@ -194,6 +195,8 @@ export type State = Content & {
   myPlaces: MyPlace[];
   /** Places recommended to the member’s circles, theirs included, newest first */
   tips: Tip[];
+  /** Short notes about their taste that the member agreed to keep */
+  tastes: string[];
 };
 
 export type StageDraft = {
@@ -229,6 +232,7 @@ export type Command =
   | SocialCommand
   | PlaceCommand
   | TipCommand
+  | TasteCommand
   | { type: "register"; name: string; adult: boolean }
   | { type: "set-preferences"; preferences: Preferences }
   | { type: "set-search"; preferences: Preferences }

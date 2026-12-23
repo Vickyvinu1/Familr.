@@ -59,6 +59,7 @@ export type Rows = {
   social: Partial<Social>;
   myPlaces: MyPlace[];
   tips: Tip[];
+  tastes: string[];
 };
 
 /** Before anything has loaded, and for whatever a guest can’t see. */
@@ -70,7 +71,7 @@ export const emptySocial = (): Social => ({
 });
 
 const NONE: Omit<Rows, "plans" | "outings"> = {
-  account: null, profile: null, places: [], saved: [], visits: [], demand: [], totals: [], hosts: [], people: [], reconnections: [], social: {}, myPlaces: [], tips: [],
+  account: null, profile: null, places: [], saved: [], visits: [], demand: [], totals: [], hosts: [], people: [], reconnections: [], social: {}, myPlaces: [], tips: [], tastes: [],
 };
 
 /** Everything the screens need, in as few round trips as the rules allow. */
@@ -97,7 +98,7 @@ export async function readRows(client: SupabaseClient): Promise<Rows> {
   }
 
   await rows(client.rpc("pass_on_expired_offers"));
-  const [profile, places, saved, visits, demand, totals, people, reconnections, social, myPlaces, tips] = await Promise.all([
+  const [profile, places, saved, visits, demand, totals, people, reconnections, social, myPlaces, tips, tastes] = await Promise.all([
     rows<Rows["profile"]>(client.from("profiles").select("first_name").eq("id", account.id).maybeSingle()),
     rows<PlaceRow[]>(client.from("places").select("stage_id,status,offer_expires_at,stages(plan_id)").neq("status", "cancelled")),
     rows<Rows["saved"]>(client.from("saved_items").select("item_id").order("saved_at")),
@@ -109,11 +110,12 @@ export async function readRows(client: SupabaseClient): Promise<Rows> {
     readSocial(),
     rows<MyPlace[]>(client.rpc("my_places")),
     rows<Tip[]>(client.rpc("my_tips")),
+    rows<string[]>(client.rpc("my_tastes")),
   ]);
   const plans = await readPlans([...new Set(places.flatMap((place) => place.stages?.plan_id ?? []))]);
   const hostIds = [...new Set(plans.map((plan) => plan.host_id))];
   const hosts = hostIds.length ? await rows<Rows["hosts"]>(client.from("profiles").select("id,first_name").in("id", hostIds)) : [];
-  return { account, plans, outings: await outings, profile, places, saved, visits, demand, totals, hosts, people, reconnections, social, myPlaces, tips };
+  return { account, plans, outings: await outings, profile, places, saved, visits, demand, totals, hosts, people, reconnections, social, myPlaces, tips, tastes };
 }
 
 const toCost = ({ cost_kind: kind, amount_rupees: amount }: CostRow): Cost => (kind === "free" ? { kind } : { kind, amount });
@@ -219,5 +221,6 @@ export function toState(rows: Rows, preferences: Preferences, now: number): Stat
     visits,
     myPlaces: rows.myPlaces,
     tips: rows.tips,
+    tastes: rows.tastes,
   };
 }

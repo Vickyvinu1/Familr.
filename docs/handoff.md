@@ -50,7 +50,7 @@ The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is i
 | Safety | Three reports hide something until a person reviews it. Three absences in 90 days give a reminder. A pause lasts 30 days. One appeal, which goes back to the safety team. |
 | Paid experiences | Verified individuals only, up to ₹5,000 a place. |
 
-**AI limits:** for explanations it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message. The companion sends what the member typed and the list of what’s on familr, without a name, and familr doesn’t store it.
+**AI limits:** for explanations it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message. The companion is described under “The assistant” below.
 
 **Verified on the hosted site:** on 23 December 2026 a returning member asked for a code, typed it in, got in and set up a profile. Sign-in and the whole journey were also tested against the real auth and data servers on a local machine, and the hosted database matches that one.
 
@@ -113,6 +113,18 @@ Vinayak asked that when someone in a circle searches for something, they see eve
 - **Only the circle sees them, only while both people are in it.** Leaving a circle deletes what someone recommended to it. A block hides both people’s recommendations from each other. A paused account can’t recommend.
 - **A bad note** is handled by reporting or blocking the person on the Circles page. The team can’t yet remove a single note.
 - **Release order:** the database file `20261223160000_circle_tips.sql` first, then the app.
+
+## The assistant, 23 December 2026
+
+The second step of the same request. “Talk it through” now uses Gemini instead of Claude, as agreed in the plan.
+
+- **It helps people discover, not only search.** It asks up to three small questions, then offers two or three directions that differ in kind, each with a reason and something to weigh up.
+- **It can’t invent a place.** A direction is either something on familr, by its ID, or a few words to look for on the map. Google’s results never go to Gemini. Unknown IDs, new numbers and links are dropped. If nothing usable is left, the page falls back to matching words.
+- **It remembers only what someone agrees to.** Up to 12 short notes such as “Likes making things by hand”, each with its own yes and its own way to forget it. Notes about mood, health, religion, diet, money, relationships or politics are never offered. The conversation isn’t stored.
+- **Danger comes first.** Words that suggest harm are caught on the device, before anything is sent, and get 112 and Tele-MANAS 14416 with no suggestions. If Gemini notices it first, the answer is the same.
+- **`GEMINI_MODE` says which account is in use.** Vinayak chose the free account for testing and the paid one before launch. On the free one Google may read what is sent, so the page says to use made-up details. `test` belongs on staging only. A key alone switches nothing on.
+- **What is sent:** what the member typed, with emails and phone numbers removed, the list of what’s on familr, and the notes they agreed to. No name, location, saved food choices or connections.
+- **Release order:** `20261223140000_tastes.sql` before the app, for the same reason as above.
 
 ## Suggested first build and acceptance tests
 

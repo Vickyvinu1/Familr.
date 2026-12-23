@@ -55,6 +55,9 @@ if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
 sql -v here="$here" -f "$here/circle_tips.sql" 2>&1 >/dev/null | sed -n 's/.*NOTICE:  //p; /ERROR\|FAILED/p' | tee "$work/result"
 if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
 
+sql -v here="$here" -f "$here/tastes.sql" 2>&1 >/dev/null | sed -n 's/.*NOTICE:  //p; /ERROR\|FAILED/p' | tee "$work/result"
+if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
+
 sql -v here="$here" -f "$here/samples.sql" 2>&1 >/dev/null | sed -n 's/.*NOTICE:  //p; /ERROR\|FAILED/p' | tee "$work/result"
 if grep -q "ERROR\|FAILED" "$work/result"; then exit 1; fi
 echo "All database checks passed."
