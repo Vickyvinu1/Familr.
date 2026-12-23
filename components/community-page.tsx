@@ -1,13 +1,17 @@
 "use client";
 
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/ssr/DotsThree";
 import Link from "next/link";
 import { useState } from "react";
 import { search } from "@/lib/domain/fit";
 import { POST_KINDS, type Community, type Post, type PostKind, type Reply } from "@/lib/domain/social-types";
+import { communityScene } from "@/lib/scenes";
+import { Avatar } from "./avatar";
 import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { CheckField, SelectField, WordsField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead } from "./scene";
 import { PlanPreview } from "./previews";
 import { Block, Report } from "./safety";
 import { formatWhen } from "./when";
@@ -29,8 +33,9 @@ export function CommunityPage({ id }: { id: string }) {
   const plans = community.interest ? search(state, { interest: community.interest, locality: community.locality, company: "any", budget: "any" }).plans.slice(0, 2) : [];
   return (
     <div className="page narrow">
-      <h1>{community.name}</h1>
-      <p className="lede">{community.about}</p>
+      <PageHead scene={communityScene(community)} title={community.name}>
+        <p className="lede">{community.about}</p>
+      </PageHead>
       {community.joined ? <Write community={community} /> : (
         <section className="panel panel-butter">
           <p>Join to post or reply. You can leave whenever you like.</p>
@@ -40,7 +45,7 @@ export function CommunityPage({ id }: { id: string }) {
       <section>
         <h2>Recent posts</h2>
         {posts.length ? (
-          <ul className="cards">{posts.map((post) => <PostItem key={post.id} post={post} joined={community.joined} blocked={blocked} />)}</ul>
+          <ul className="cards posts">{posts.map((post) => <PostItem key={post.id} post={post} joined={community.joined} blocked={blocked} />)}</ul>
         ) : <p>Nothing here yet. A practical question is a good way to start.</p>}
       </section>
       {community.interest ? (
@@ -89,12 +94,17 @@ function Write({ community }: { community: Community }) {
 }
 
 function PostItem({ post, joined, blocked }: { post: Post; joined: boolean; blocked: Set<string> }) {
-  const { actions } = useFamilr();
+  const { state, actions } = useFamilr();
   const [body, setBody] = useState("");
   return (
     <li>
-      <h3>{POST_KINDS[post.kind]} from {post.mine ? (post.anonymous ? "you, without your name" : "you") : post.author === "A member" ? "a member" : post.author}</h3>
-      <p className="muted">{formatWhen(post.at)}</p>
+      <div className="byline">
+        <Avatar name={post.mine && !post.anonymous ? (state.member?.name ?? "You") : post.author} id={post.mine ? "you" : post.authorId || "member"} />
+        <div>
+          <h3>{POST_KINDS[post.kind]} from {post.mine ? (post.anonymous ? "you, without your name" : "you") : post.author === "A member" ? "a member" : post.author}</h3>
+          <p className="muted">{formatWhen(post.at)}</p>
+        </div>
+      </div>
       <p className="body">{post.body}</p>
       {post.replies.length ? (
         <ul className="replies">{post.replies.filter((reply) => !blocked.has(reply.authorId)).map((reply) => <ReplyItem key={reply.id} post={post} reply={reply} />)}</ul>
@@ -123,11 +133,11 @@ function PostItem({ post, joined, blocked }: { post: Post; joined: boolean; bloc
 }
 
 function ReplyItem({ post, reply }: { post: Post; reply: Reply }) {
-  const { actions } = useFamilr();
+  const { state, actions } = useFamilr();
   const own = reply.authorId === "you";
   return (
     <li>
-      <p><strong>{own ? "You" : reply.author}</strong> <span className="muted">{formatWhen(reply.at)}</span></p>
+      <div className="byline"><Avatar name={own ? (state.member?.name ?? "You") : reply.author} id={reply.authorId || "member"} /><p><strong>{own ? "You" : reply.author}</strong> <span className="muted">{formatWhen(reply.at)}</span></p></div>
       <p className="body">{reply.body}</p>
       {reply.helpful ? <p className="muted">{post.mine ? "You found this helpful" : "The person who asked found this helpful"}</p> : null}
       {post.mine && !own && !reply.helpful ? (
@@ -144,8 +154,8 @@ function Safety({ kind, id, authorId, author }: { kind: "post" | "reply"; id: st
   const { state } = useFamilr();
   if (!state.member) return null;
   return (
-    <details className="more">
-      <summary>Something wrong?</summary>
+    <details className="more safety">
+      <summary aria-label="Something wrong?"><DotsThreeIcon size={24} weight="bold" aria-hidden="true" /></summary>
       <div className="more-body">
         <Report kind={kind} id={id} label={`Report this ${kind}`} />
         {authorId && state.people[authorId] ? <Block id={authorId} name={author} /> : null}

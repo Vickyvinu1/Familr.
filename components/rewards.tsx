@@ -5,9 +5,14 @@ import { useState } from "react";
 import { contributions, usableCredits } from "@/lib/domain/social";
 import { RULES } from "@/lib/domain/social-types";
 import { formatShortDate } from "@/lib/domain/time";
+import type { SceneName } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { TextField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead, Scene } from "./scene";
+
+const benefitScene = (title: string): SceneName =>
+  /coffee|chai|tea/i.test(title) ? "filter-coffee" : /book/i.test(title) ? "bookshop" : /court|racket|badminton/i.test(title) ? "racket-close" : /game/i.test(title) ? "games-night" : /meal|lunch|dosa|breakfast/i.test(title) ? "dosa" : "rewards";
 
 export function Rewards() {
   const { state, actions, meta } = useFamilr();
@@ -19,8 +24,32 @@ export function Rewards() {
   const helped = contributions(state.social);
   return (
     <div className="page narrow">
-      <h1>{credits ? `You have ${credits} credits` : "Credits come from taking part and helping"}</h1>
-      <p className="lede">{next ? `${next.left} of them expire on ${formatShortDate(next.expiresOn!)}. ` : ""}They can’t be bought and aren’t worth money.</p>
+      <PageHead scene="rewards" title={credits ? `You have ${credits} credits` : "Credits come from taking part and helping"}>
+        <p className="lede">{next ? `${next.left} of them expire on ${formatShortDate(next.expiresOn!)}. ` : ""}They can’t be bought and aren’t worth money.</p>
+        {credits ? <span className="coins" aria-hidden="true">{Array.from({ length: Math.min(20, Math.ceil(credits / 10)) }, (_, index) => <i key={index}>{Math.min(10, credits - index * 10)}</i>)}</span> : null}
+      </PageHead>
+
+      <section>
+        <h2>Use them</h2>
+        {benefits.length ? (
+          <ul className="cards">
+            {benefits.map((benefit) => (
+              <li key={benefit.id} className="community-row">
+                <Scene name={benefitScene(benefit.title)} sizes="9rem" />
+                <div>
+                <h3>{benefit.title}</h3>
+                <p className="muted">Paid for by {benefit.partner}. {benefit.credits} credits, {benefit.left} left</p>
+                <p>{benefit.detail}</p>
+                <div className="actions">
+                  <button type="button" className="button" aria-disabled={credits < benefit.credits} onClick={() => actions.run({ type: "redeem", benefitId: benefit.id, fromPool: false }, { success: "It’s yours. The code is below." })}>Use {benefit.credits} credits</button>
+                  {poolOpen && pool >= benefit.credits ? <button type="button" className="button button-outline" onClick={() => actions.run({ type: "redeem", benefitId: benefit.id, fromPool: true }, { success: "It’s yours, thanks to other members. The code is below." })}>Use Pay It Forward</button> : null}
+                </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p>There’s nothing to use credits on yet. Local partners will pay for these, and we’re still finding them.</p>}
+      </section>
 
       <section>
         <h2>How you earn them</h2>
@@ -29,25 +58,6 @@ export function Rewards() {
           <li><strong>Taking part earns credits at milestones.</strong> You get {RULES.milestoneCredits} after your {new Intl.ListFormat("en-IN").format(RULES.milestones.map((goal) => (goal === 1 ? "1st" : `${goal}th`)))} shared activity.</li>
           <li><strong>Credits last {RULES.creditDays} days.</strong> The ones that expire first are used first. Your experience points never expire.</li>
         </ul>
-      </section>
-
-      <section>
-        <h2>Use them</h2>
-        {benefits.length ? (
-          <ul className="cards">
-            {benefits.map((benefit) => (
-              <li key={benefit.id}>
-                <h3>{benefit.title}</h3>
-                <p className="muted">Paid for by {benefit.partner}. {benefit.credits} credits, {benefit.left} left</p>
-                <p>{benefit.detail}</p>
-                <div className="actions">
-                  <button type="button" className="button" aria-disabled={credits < benefit.credits} onClick={() => actions.run({ type: "redeem", benefitId: benefit.id, fromPool: false }, { success: "It’s yours. The code is below." })}>Use {benefit.credits} credits</button>
-                  {poolOpen && pool >= benefit.credits ? <button type="button" className="button button-outline" onClick={() => actions.run({ type: "redeem", benefitId: benefit.id, fromPool: true }, { success: "It’s yours, thanks to other members. The code is below." })}>Use Pay It Forward</button> : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : <p>There’s nothing to use credits on yet. Local partners will pay for these, and we’re still finding them.</p>}
       </section>
 
       {redemptions.length ? (

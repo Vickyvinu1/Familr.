@@ -7,6 +7,7 @@ import { isPast } from "@/lib/domain/selectors";
 import { useFamilr } from "./familr-provider";
 import { CheckField, TextField, WordsField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead } from "./scene";
 
 export function Creator() {
   const { state, actions, meta } = useFamilr();
@@ -19,8 +20,9 @@ export function Creator() {
   const earned = paid.filter((plan) => isPast(state, plan)).reduce((total, plan) => total + plan.stages.reduce((sum, stage) => sum + amountOf(stage.cost) * Math.max(0, stage.taken - (plan.freePlaces ?? 0)), 0), 0);
   return (
     <div className="page narrow">
-      <h1>{creator?.status === "approved" ? "Your paid experiences" : "Teach or host something you’re good at"}</h1>
-      <p className="lede">Creators are individual people, never companies. You set a clear price, and everyone sees it before they join.</p>
+      <PageHead scene="block-printing" title={creator?.status === "approved" ? "Your paid experiences" : "Teach or host something you’re good at"}>
+        <p className="lede">Creators are individual people, never companies. You set a clear price, and everyone sees it before they join.</p>
+      </PageHead>
       {creator?.status === "approved" ? (
         <>
           <section className="panel panel-sage">

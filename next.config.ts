@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Flat drawings show compression sooner than photos do
+  images: { qualities: [75, 90] },
   poweredByHeader: false,
   // Lets the live tests build beside the demo
   distDir: process.env.NEXT_DIST_DIR ?? ".next",

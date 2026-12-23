@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { explainFit } from "@/lib/domain/fit";
+import { explainFit, goodForLine } from "@/lib/domain/fit";
 import type { Outing, Plan } from "@/lib/domain/types";
 import type { Explanation } from "@/lib/ai/explain";
 import { useFamilr } from "./familr-provider";
@@ -18,7 +18,7 @@ export function FitNotes({ item, aiEnabled }: { item: Plan | Outing; aiEnabled: 
           {consider.length ? <div><h3>Worth weighing up</h3><ul>{consider.map((text) => <li key={text}>{text}</li>)}</ul></div> : null}
         </div>
       ) : (
-        <p>Good for: {item.goodFor.charAt(0).toLowerCase()}{item.goodFor.slice(1)}. Choose an area, company or budget on Explore to see how it fits you.</p>
+        <p>{goodForLine(item)} Choose an area, company or budget on Explore to see how it fits you.</p>
       )}
       {aiEnabled ? <AiExplanation key={`${item.id}-${JSON.stringify(state.preferences)}`} planId={item.id} /> : null}
     </section>

@@ -8,6 +8,7 @@ import { CompassIcon } from "@phosphor-icons/react/dist/ssr/Compass";
 import { HouseLineIcon } from "@phosphor-icons/react/dist/ssr/HouseLine";
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
+import { Avatar } from "./avatar";
 import { useFamilr } from "./familr-provider";
 
 const LINKS = [
@@ -51,8 +52,9 @@ export function SiteHeader() {
 /** The demo has no accounts, and asks for a name when it first needs one. */
 function SignIn() {
   const { state, actions, meta } = useFamilr();
+  const mine = ["/journey", "/rewards"].includes(usePathname());
   if (!meta.ready) return null;
-  if (state.member) return <Link className="button button-quiet" href="/journey" aria-label={`${state.member.name}, my journey`}>{state.member.name}</Link>;
+  if (state.member) return <Link className="button button-quiet profile" href="/journey" aria-current={mine ? "page" : undefined} aria-label={`${state.member.name}, my journey`}><Avatar name={state.member.name} id="you" /><span className="profile-name">{state.member.name}</span></Link>;
   if (!meta.live) return null;
   if (state.account) return <Link className="button button-quiet" href="/home#account">Account</Link>;
   return <button type="button" className="button button-outline" onClick={actions.signIn}>Sign in</button>;

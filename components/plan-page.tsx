@@ -5,9 +5,11 @@ import { useState } from "react";
 import { attended, findOuting, findPlan, hostName, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
 import { addDays, formatDate, formatRange, formatShortDate, nextWeekday } from "@/lib/domain/time";
+import { goodForLine } from "@/lib/domain/fit";
 import { LOCALITIES, type Outing, type Plan } from "@/lib/domain/types";
+import { sceneFor } from "@/lib/scenes";
+import { Avatar } from "./avatar";
 import { ConfirmButton } from "./confirm-button";
-import { Doorway } from "./doorway";
 import { useFamilr } from "./familr-provider";
 import { TextField } from "./fields";
 import { FitNotes } from "./fit-notes";
@@ -16,6 +18,7 @@ import { costText } from "./previews";
 import { Afterwards } from "./afterwards";
 import { Reconnect } from "./reconnect";
 import { Report } from "./safety";
+import { Scene } from "./scene";
 import { SaveButton } from "./save-button";
 import { StageChoices } from "./stage-choices";
 
@@ -45,7 +48,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
   const talk = openThreads(state).some(({ key }) => key === `plan-${plan.id}`);
   return (
     <article className="page detail">
-      <Doorway className="detail-art" scene={plan.interest} time={plan.stages[0].start} />
+      <Scene className="detail-art" name={sceneFor(plan)} sizes="(min-width: 1024px) 46rem, 100vw" priority />
       <header className="detail-head">
         <h1>{plan.title}</h1>
         <p className="lede">{plan.summary}</p>
@@ -94,16 +97,18 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
 
       <div className="detail-info">
         {past || mine || plan.cancelled ? null : <FitNotes item={plan} aiEnabled={aiEnabled} />}
+        {past ? null : (
+          <section>
+            <h2>Before you go</h2>
+            <dl className="facts">
+              {goodForLine(plan) ? <><dt>Good for</dt><dd>{plan.goodFor}</dd></> : null}
+              <dt>Bring</dt><dd>{plan.bring}</dd>
+              <dt>Changing your mind</dt><dd>{plan.cancellation}</dd>
+            </dl>
+          </section>
+        )}
         <section>
-          <h2>Before you go</h2>
-          <dl className="facts">
-            <dt>Good for</dt><dd>{plan.goodFor}</dd>
-            <dt>Bring</dt><dd>{plan.bring}</dd>
-            <dt>Changing your mind</dt><dd>{plan.cancellation}</dd>
-          </dl>
-        </section>
-        <section>
-          <h2>Who’s going</h2>
+          <h2>{past ? "Who was there" : "Who’s going"}</h2>
           <People plan={plan} going={going} />
         </section>
         {mine ? null : <Report kind="plan" id={plan.id} label="Report this plan" />}
@@ -116,10 +121,10 @@ function People({ plan, going }: { plan: Plan; going: boolean }) {
   const { state } = useFamilr();
   const people = peopleAt(state, plan);
   if (!going) return <p>First names are shown only to people who have a place. The host sees yours when you join.</p>;
-  if (people.length === 0) return <p>Just you so far.</p>;
+  if (people.length === 0) return <p>{isPast(state, plan) ? "Just you." : "Just you so far."}</p>;
   return (
     <ul className="people">
-      {people.map((person) => <li key={person.id}><strong>{person.name}</strong> <span className="muted">{person.note}</span></li>)}
+      {people.map((person) => <li key={person.id}><Avatar name={person.name} id={person.id} /><div><strong>{person.name}</strong> <span className="muted">{person.note}</span></div></li>)}
     </ul>
   );
 }
@@ -130,7 +135,7 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
   const today = visits.includes(state.today);
   return (
     <article className="page detail">
-      <Doorway className="detail-art" scene={outing.scene ?? outing.interest} time={outing.bestFrom} />
+      <Scene className="detail-art" name={sceneFor(outing)} sizes="(min-width: 1024px) 46rem, 100vw" priority />
       <header className="detail-head">
         <h1>{outing.title}</h1>
         <p className="lede">{outing.summary}</p>
@@ -143,8 +148,9 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
             ? "Nothing to book and nobody to meet. Tell us when you’ve been and we’ll keep it in My Journey."
             : visits.length === 1
               ? "You’ve been once. A second visit is usually when a place starts to feel familiar."
-              : `You’ve been ${visits.length} times.`}
+              : visits.length === 2 ? "You’ve been twice." : `You’ve been ${visits.length} times.`}
         </p>
+        {visits.length ? <span className="visit-suns" aria-hidden="true">{visits.slice(-12).map((date) => <i key={date} />)}</span> : null}
         {today ? (
           <p className="sent">You went today.</p>
         ) : (

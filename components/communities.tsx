@@ -1,12 +1,18 @@
 "use client";
 
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/dist/ssr/ChatTeardropText";
+import { FlowerIcon } from "@phosphor-icons/react/dist/ssr/Flower";
+import { LightbulbIcon } from "@phosphor-icons/react/dist/ssr/Lightbulb";
 import Link from "next/link";
 import { useState } from "react";
 import { canPropose } from "@/lib/domain/social";
 import { INTERESTS, LOCALITIES, type Interest, type Locality } from "@/lib/domain/types";
+import { communityScene } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { CheckField, SelectField, TextField, WordsField } from "./fields";
 import { Loading } from "./loading";
+import { PageHead, Scene } from "./scene";
+import { Steps } from "./steps";
 
 const PROPOSAL = { pending: "We’re looking at it", approved: "Open now", declined: "Not this time" };
 
@@ -19,21 +25,26 @@ export function Communities() {
   const list = (items: typeof communities) => (
     <ul className="cards">
       {items.map((community) => (
-        <li key={community.id}>
+        <li key={community.id} className="community-row">
+          <Scene name={communityScene(community)} sizes="9rem" />
+          <div>
           <h3><Link href={`/community/${community.id}`}>{community.name}</Link></h3>
           <p>{community.about}</p>
           <p className="muted">
             {community.members === null ? "Fewer than 3 members" : `${community.members} members`}
             {community.thanks ? `, ${community.thanks} helpful answers this month` : ""}
           </p>
+          </div>
         </li>
       ))}
     </ul>
   );
   return (
     <div className="page narrow">
-      <h1>Ask, share, or help someone out</h1>
-      <p className="lede">Each community is about one interest. You can read without joining.</p>
+      <PageHead scene="community" title="Ask, share, or help someone out">
+        <p className="lede">Each community is about one interest. You can read without joining.</p>
+      </PageHead>
+      <Steps steps={[[ChatTeardropTextIcon, "Ask", "With your name or without it"], [LightbulbIcon, "Answer", "What worked for you is enough"], [FlowerIcon, "Say it helped", "They’ll know, and it counts"]]} />
       {mine.length ? <section><h2>Yours</h2>{list(mine)}</section> : null}
       {others.length ? <section><h2>{mine.length ? "Others" : "Open to everyone"}</h2>{list(others)}</section> : null}
       <section className="panel panel-sage">
