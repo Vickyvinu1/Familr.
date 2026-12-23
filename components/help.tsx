@@ -31,7 +31,7 @@ export const HELP: Record<AskedKind, Words> = {
   },
   people: {
     tile: "Who could I catch up with?", scene: "circles", title: "Get back in touch with someone", about: "Only people where you’ve both said you’d meet again. Nothing is sent to anyone until you send it.",
-    button: "Suggest who to message", sent: "what you’ve been to together, without any names",
+    button: "Suggest who to message", sent: "what you’ve been to together",
   },
   start: {
     tile: "What could I start here?", scene: "create", title: "Find an activity people want", about: "This looks at what people asked for and what’s already planned. It uses totals only.",
@@ -45,7 +45,7 @@ export const HELP: Record<AskedKind, Words> = {
 
 function Sent({ mode, what }: { mode: AiMode; what: string }) {
   if (mode === "off") return <p className="hint">This uses rules, not AI, and stays on this page.</p>;
-  return <p className="hint">This sends {what} to OpenAI, never your name. familr doesn’t keep it. Leave out anything private. <Link href="/privacy">How we use your data</Link></p>;
+  return <p className="hint">This sends {what} to OpenAI, without anyone’s name. familr doesn’t keep it. Leave out anything private. <Link href="/privacy">How we use your data</Link></p>;
 }
 
 async function askAi({ kind, about, options }: Brief, words: string, tastes: string[]): Promise<Help | "call"> {

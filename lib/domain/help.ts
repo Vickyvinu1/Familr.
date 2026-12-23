@@ -157,7 +157,7 @@ export function dayBrief(state: State, date: string, words = ""): Brief {
     const slot = freeSlot(state, item, date, fixed);
     return slot ? [{
       id: item.id, href: `/plans/${item.id}`, title: item.title, shareTitle: true, link: "See the details", slot,
-      facts: `On their own. ${INTERESTS[item.interest]} · ${factLine(state, item)}. About ${item.minutes} minutes. ${item.summary}`,
+      facts: `${INTERESTS[item.interest]} · ${factLine(state, item)}. About ${item.minutes} minutes. ${item.summary}`,
       act: { label: "Add to my week", command: { type: "plan-outing", outingId: item.id, date }, success: `It’s on your week for ${formatShortDate(date)}.` },
     }] : [];
   }).slice(0, MOST_OPTIONS);
@@ -214,7 +214,7 @@ export function againBrief(state: State): Brief {
         title: last.title, dates, signs: (again ? 2 : 0) + (thanked ? 1 : 0),
         option: {
           id: last.id, href, title: last.title, shareTitle: true, link: next ? "See the next one" : "Plan it again",
-          facts: `With other people. ${INTERESTS[last.interest]}, ${LOCALITIES[last.locality]}. Went ${times(dates.length)}, last on ${formatShortDate(dates[0]!)}.${usual(dates)}${again ? " There’s someone from it they’d meet again." : ""}${thanked ? " They thanked someone afterwards." : ""} ${next ? `The next one is on ${formatShortDate(next.stages[0].date)}${seatsLeft(state, next.stages[0]) ? "" : ", and it’s full with a waitlist"}.` : "Nobody has planned the next one yet."}`,
+          facts: `With other people. ${INTERESTS[last.interest]}, ${LOCALITIES[last.locality]}. Went ${times(dates.length)}, last on ${formatShortDate(dates[0]!)}.${usual(dates)}${again ? " There’s someone from it you’d meet again." : ""}${thanked ? " You thanked someone afterwards." : ""} ${next ? `The next one is on ${formatShortDate(next.stages[0].date)}${seatsLeft(state, next.stages[0]) ? "" : ", and it’s full with a waitlist"}.` : "Nobody has planned the next one yet."}`,
         } satisfies Option,
       };
     }),
@@ -229,7 +229,7 @@ export function againBrief(state: State): Brief {
         title: outing.title, dates, signs: state.saved.includes(id) ? 1 : 0,
         option: {
           id, href: `/plans/${id}`, title: outing.title, shareTitle: true, link: "Pick another day",
-          facts: `On their own. ${INTERESTS[outing.interest]}, ${LOCALITIES[outing.locality]}. Been ${times(dates.length)}, last on ${formatShortDate(dates[0]!)}.${usual(dates)}${state.saved.includes(id) ? " They saved it." : ""}${date ? ` ${formatShortDate(date)} could work.` : ""}`,
+          facts: `On your own. ${INTERESTS[outing.interest]}, ${LOCALITIES[outing.locality]}. Been ${times(dates.length)}, last on ${formatShortDate(dates[0]!)}.${usual(dates)}${state.saved.includes(id) ? " You saved it." : ""}${date ? ` ${formatShortDate(date)} could work.` : ""}`,
           ...(date ? { act: { label: `Add it for ${formatShortDate(date)}`, command: { type: "plan-outing", outingId: id, date } as const, success: `It’s on your week for ${formatShortDate(date)}.` } } : {}),
         } satisfies Option,
       }];
@@ -274,7 +274,7 @@ export function peopleBrief(state: State): Brief {
     about: [`Today is ${formatDate(state.today)}.`],
     options,
     empty: connections(state).length ? "You’re already in touch with everyone you’ve said you’d meet again, or you have something planned together." : "This works once you and someone else have both said you’d meet again after a plan.",
-    reply: "It’s been a while, and you both said you’d meet again. No need to message everyone.",
+    reply: "You both said you’d meet again. No need to message everyone.",
   };
 }
 
@@ -388,7 +388,7 @@ export function changeBrief(state: State, changes: Changes = {}): Brief {
   const { plans, outings, alone } = search(state, settled ? { ...state.preferences, ...changes } : { ...state.preferences, locality: null, availability: "any", budget: "any", company: "any" });
   const options = [...plans.filter((plan) => joinable(state, plan)), ...outings, ...alone].filter(({ id }) => !known.has(id)).map((item): Option => ({
     id: item.id, href: `/plans/${item.id}`, title: item.title, shareTitle: true, link: "See the details",
-    facts: `${isPlan(item) ? `With other people, ${formatShortDate(item.stages[0].date)} ${formatRange(item.stages[0].start, item.stages[0].end)}` : `On their own, best ${formatRange(item.bestFrom, item.bestTo)}`}. ${INTERESTS[item.interest]} · ${factLine(state, item)}.`,
+    facts: `${isPlan(item) ? `With other people, ${formatShortDate(item.stages[0].date)} ${formatRange(item.stages[0].start, item.stages[0].end)}` : `Best ${formatRange(item.bestFrom, item.bestTo)}`}. ${INTERESTS[item.interest]} · ${factLine(state, item)}.`,
   }));
   return {
     kind: "change",

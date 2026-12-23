@@ -64,7 +64,7 @@ describe("level 3, a day around what’s planned", () => {
   });
   it("keeps to a limit in the request, and to chosen company", () => {
     expect(dayBrief(state(), SATURDAY, "nothing over, just under ₹100").options.every(({ facts }) => !/₹(1[0-9]{2}|[2-9][0-9]{2})/.test(facts))).toBe(true);
-    expect(dayBrief(state({ preferences: { ...state().preferences, company: "alone" } }), SATURDAY).options.every(({ facts }) => facts.startsWith("On their own"))).toBe(true);
+    expect(dayBrief(state({ preferences: { ...state().preferences, company: "alone" } }), SATURDAY).options.every(({ facts }) => facts.includes("on your own"))).toBe(true);
   });
   it.each([["Plan my Saturday around existing commitments", SATURDAY], ["plan the weekend", SATURDAY], ["plan tomorrow", "2027-01-08"], ["plan my day", null]])("reads the day in “%s”", (text, date) => {
     expect(helpFor(text) ?? "day").toBe("day");

@@ -47,4 +47,6 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 
 **The assistant moved to OpenAI, with asking and inviting, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: “Talk it through” on `gpt-6-luna`, and messages that ask or invite a circle or connection. Human edits: none yet. Decision by Vinayak: “instead of gemini key use Open AI key”. The product’s prompt is unchanged.
 
+**Seven levels of help, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Prompt: “add these agents as well - all AI enabled”, with a table of seven levels from conversational search to lifestyle companionship. Result: one assistant with seven abilities. The prompts the product sends are `SYSTEM` and `JOBS` in `lib/ai/help.ts`. Human edits: none yet. Verification: unit and demo browser tests, a signed-in run with a stand-in for the database and for OpenAI, screenshots reviewed by Claude. Real answers from OpenAI still need checking on the live site.
+
 For each new entry include tool, purpose, prompt, result, human edits and verification.

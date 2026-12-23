@@ -410,7 +410,7 @@ progress { width: 100%; max-width: 20rem; height: 0.75rem; accent-color: var(--p
 
 /* Help with something bigger */
 .help, .help-answer { display: grid; gap: 1rem; width: 100%; }
-.help h4 { font: 600 1.125rem/1.35 var(--font-body); }
+.help h4 { margin: 0; font: 600 1.125rem/1.35 var(--font-body); }
 .help h4 a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .day-plan { display: grid; gap: 1.5rem; }
 .day-plan > li { display: grid; gap: 0.25rem 1.25rem; padding-left: 1rem; border-left: 3px solid var(--selected); }

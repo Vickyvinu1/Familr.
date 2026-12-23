@@ -53,10 +53,10 @@ export function Companion({ ai, start = null }: { ai: AiMode; start?: AskedKind 
   const heading = useRef<HTMLHeadingElement>(null);
   // The answer opens below the form, often out of sight, so go to it
   useEffect(() => {
-    if (!answer) return;
+    if (!answer || busy) return;
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
-  }, [answer]);
+  }, [answer, busy]);
   if (!meta.ready) return <Loading />;
   const said = turns.filter(({ from }) => from === "member").map((turn) => turn.text).join(". ");
   const limit = spendLimit(said);
