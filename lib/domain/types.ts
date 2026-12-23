@@ -2,6 +2,7 @@ import type { PlanDetails, VenueStatus } from "./details";
 import type { FoodChoice, FoodTags } from "./food";
 import type { Opening } from "./opening";
 import type { MyPlace, PlaceCommand } from "./places";
+import type { Guide, Invitation, PersonaId, PracticeCommand } from "./practice-types";
 import type { Tip, TipCommand } from "./tips";
 import type { TasteCommand } from "./tastes";
 import type { Social, SocialCommand } from "./social-types";
@@ -177,6 +178,12 @@ export type State = Content & {
   preferences: Preferences;
   /** The latest search on Explore, when it differs. It never changes the preferences by itself. */
   search?: Preferences | null;
+  /** Being shown around, once someone has asked for it */
+  guide?: Guide | null;
+  /** Who someone is practising as. Never set in the live version’s own records. */
+  practice?: PersonaId | null;
+  /** From AI members, in practice only */
+  invitations?: Invitation[];
   /** Prompts on Home someone has put away */
   dismissed?: string[];
   saved: string[];
@@ -229,6 +236,7 @@ export type PlanDraft = {
 };
 
 export type Command =
+  | PracticeCommand
   | SocialCommand
   | PlaceCommand
   | TipCommand

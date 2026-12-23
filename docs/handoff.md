@@ -134,6 +134,19 @@ The second step of the same request. “Talk it through” uses OpenAI’s `gpt-
 - **What is sent:** what the member typed, with emails and phone numbers removed, the list of what’s on familr, and the notes they agreed to. No name, location, saved places, recommendations, food choices or connections. A circle’s own plans are left out of the list.
 - **Release order:** `20261223140000_tastes.sql` before the app, for the same reason as above.
 
+## The onboarding assistant and practice, 23 December 2026
+
+Vinayak asked for a second assistant that helps people learn the app faster, and for AI users who write to a newcomer and invite them along, so anyone can run through a complete persona.
+
+- **The guide ticks what someone has really done.** `lib/domain/guide.ts` holds eight steps in four parts: find your way, join in, meet again, give something back. The next one stays at the top of every page. Any step can be skipped, and going alone counts.
+- **It answers from a fixed list.** `TOPICS` in the same file is everything the assistant may say about how familr works. **Change it whenever a rule changes.** With AI on, signed-in members get an answer worded from that list, checked for invented numbers and links. Everyone else gets matching words, and the page says so.
+- **AI members exist only in practice.** Someone plays a student, a person starting a new job or a parent. AI members say hello, invite them to plans, answer back and choose to meet again. Each one is labelled “AI member”.
+- **Practice never touches the live database.** In the live version it runs on the demo’s store, under its own key, in one tab. So there are no made-up accounts to remove, and no real place, count or credit is affected. “Leave practice” deletes it.
+- **An unasked hello is for practice only.** The product rule still stands: real members can write only to people they’ve met or share a plan, circle or buddy request with. The invitations say this, so nobody learns something that isn’t true.
+- **AI use shares the daily allowance** of 20 requests a member, through `use_companion`. Past it, or while the AI is off, replies are ready-made from the plan’s own details.
+- **No database change.**
+- **Not verified:** answers from the real model. The checks around them are tested with a stand-in.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |

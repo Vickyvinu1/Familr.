@@ -42,6 +42,7 @@ export default function Page() {
         <section>
           <h2>Suggestions from AI</h2>
           <p>“Talk it through” sends what you write, the open plans, outings and communities on familr, and the notes about your taste that you agreed to keep, to OpenAI. It doesn’t send your name, email, location, saved places, recommendations, food choices or connections. familr doesn’t keep the conversation. It only keeps a note if you say yes, and you can remove each one on that page.</p>
+          <p>On “How familr works”, your question goes to OpenAI too, without your name. When you practise, so does what you write to an AI member and what it wrote back. Practice stays in your browser, and familr doesn’t receive it.</p>
           <p>OpenAI doesn’t use it to train its models. It can keep a copy for up to 30 days to check for misuse, or longer if the law requires it. <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">How OpenAI handles it</a></p>
         </section>
       )}
