@@ -4,7 +4,7 @@
 
 A mobile-first web experience helping adults build a sense of belonging in a new city. The Bengaluru pilot focuses on the first 90 days, then on routines and relationships that keep people coming back.
 
-**Status:** First clickable prototype with fictional people, places and plans. No accounts, payments or real bookings. Not deployed yet.
+**Status:** First clickable prototype with fictional people, places and plans. No accounts, payments or real bookings. A private preview runs on Vercel behind sign-in. It is not public.
 
 ## Run the prototype
 
