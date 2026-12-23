@@ -4,7 +4,7 @@ import { RULES, type Award, type AwardKind, type DeskItem, type Message, type Po
 import { addDays, mondayOf } from "./time";
 import type { Plan, Result, State } from "./types";
 
-// The demo’s version of the rules in supabase/migrations/20261223063100_whole_product.sql.
+// The demo’s version of the rules in supabase/migrations/202612230631*_product_*.sql.
 
 const fail = (message: string): Result => ({ ok: false, error: { message } });
 const WORDS: Partial<Record<SocialCommand["type"], [name: "body" | "details" | "text" | "about", max: number]>> = {

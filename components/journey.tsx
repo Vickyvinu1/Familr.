@@ -228,7 +228,7 @@ function Fairness() {
 }
 
 const APPEAL: Record<Exclude<Standing["appeal"], "none">, string> = {
-  open: "Someone who didn’t make the first decision is looking at your appeal.",
+  open: "The safety team is looking at this again.",
   upheld: "We looked again and kept the decision.",
   lifted: "We looked again and took this back. It no longer counts.",
 };

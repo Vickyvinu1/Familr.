@@ -37,7 +37,7 @@ The chosen name and archway artwork supersede early naming and design exploratio
 
 ### Assumptions until Vinayak confirms them
 
-The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is in `supabase/migrations/20261223063100_whole_product.sql`. Change both together.
+The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is in `supabase/migrations/202612230631*_product_*.sql`. Change both together.
 
 | Area | Working rule |
 |---|---|
@@ -47,7 +47,7 @@ The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is i
 | City Buddy | The team approves each volunteer. The buddy offers without seeing a name, then the newcomer accepts. Two open requests at a time. A request lasts 14 days, and help 30. |
 | Conversations | Mutual connections, circles, buddy matches and people with a place. A plan’s conversation closes 7 days after it. |
 | New communities | After 3 contributions, or when 5 people ask for the same thing. The team approves each one. |
-| Safety | Three reports hide something until a person reviews it. Three absences in 90 days give a reminder. A pause lasts 30 days. One appeal, decided by someone else. |
+| Safety | Three reports hide something until a person reviews it. Three absences in 90 days give a reminder. A pause lasts 30 days. One appeal, which goes back to the safety team. |
 | Paid experiences | Verified individuals only, up to ₹5,000 a place. |
 
 **AI limits:** for explanations it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message. The companion sends what the member typed and the list of what’s on familr, without a name, and familr doesn’t store it.
@@ -58,7 +58,7 @@ The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is i
 
 **Live preview:** the Vercel project `familr-live`, behind Vercel sign-in like the demo. It is deployed from a chosen commit and does not update by itself. As a signed-out visitor, the hosted database returns the places to go alone and refuses profiles, places, saved items and visits.
 
-**Before real users:** a custom email sender, at least one person on the safety team (added by hand to `private.staff`; two, if appeals are to go to someone else), a way to check buddies and creators, partners for the benefits list, a visit to each place, age checks beyond a tick box, and data retention. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
+**Before real users:** a custom email sender, at least one person on the safety team (added by hand to `private.staff`), a way to check buddies and creators, partners for the benefits list, a visit to each place, age checks beyond a tick box, and data retention. Nobody is emailed about an offer or a cancelled plan yet, so people only see it when they open the app. If a host deletes their account, their plans disappear without telling the people going.
 
 ## Suggested first build and acceptance tests
 
