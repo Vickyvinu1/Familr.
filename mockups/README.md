@@ -1,0 +1,1 @@
+Run python3 -m http.server 8000 from mockups/ and open http://localhost:8000. Fictional Bengaluru demo, browser-local storage only. No booking or AI integration. Generated activity images are illustrative. Prompt: Start building mock UIs. Check responsive layouts in a browser before release.
