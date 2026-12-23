@@ -62,6 +62,7 @@ export function Journey() {
       <Fairness />
       {ORDER[state.social.settings.motivation].map((name) => sections[name])}
       <Challenge />
+      <Routine />
       <Notes />
       <Preferences key={JSON.stringify(state.social.settings)} />
       <Blocked />
@@ -144,6 +145,19 @@ function Helped() {
         <Link href="/buddy">Be a City Buddy</Link>
         <Link href="/create">Host something</Link>
         <Link href="/creator">Teach what you know</Link>
+      </div>
+    </section>
+  );
+}
+
+function Routine() {
+  return (
+    <section>
+      <h2>Your routine</h2>
+      <p>See what’s worth repeating, or fit your week to something new.</p>
+      <div className="links">
+        <Link href="/ask?help=again">What’s worth doing again?</Link>
+        <Link href="/ask?help=change">My week has changed</Link>
       </div>
     </section>
   );

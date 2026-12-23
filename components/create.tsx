@@ -10,6 +10,8 @@ import { attended, byStart, findPlan } from "@/lib/domain/selectors";
 import { formatDate, formatRange } from "@/lib/domain/time";
 import { transition } from "@/lib/domain/transition";
 import { INTERESTS, LOCALITIES, type Cost, type Failure, type Plan, type PlanDraft, type State } from "@/lib/domain/types";
+import { dropDraft, readDraft } from "@/lib/drafts";
+import { readDemand } from "@/lib/preferences";
 import { blankForm, breakfastAfter, repeatForm, toDraft, type DetailsForm, type PlanForm, type StageForm } from "@/lib/plan-form";
 import { INTEREST_SCENES, sceneFor } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
@@ -38,10 +40,11 @@ export function Create() {
   if (!meta.ready) return <Loading />;
   const source = repeatId ? findPlan(state, repeatId) : undefined;
   const repeating = source && attended(state, source) ? source : undefined;
-  const base = repeating ? repeatForm(state.today, repeating) : blankForm(state.today);
+  const wanted = readDemand(params);
+  const base = repeating ? repeatForm(state.today, repeating) : wanted ? { ...blankForm(state.today, wanted.interest, wanted.locality, wanted.slot), title: readDraft("create") } : blankForm(state.today);
   const inCircle = (id: string | null) => state.social.circles.some((circle) => circle.id === id && circle.status === "joined");
   const initial = { ...base, circleId: inCircle(circleId) ? circleId! : inCircle(base.circleId) ? base.circleId : "" };
-  return <CreateForm key={repeating?.id ?? "new"} initial={initial} repeating={Boolean(repeating)} />;
+  return <CreateForm key={repeating?.id ?? (wanted ? `${wanted.interest}-${wanted.locality}-${wanted.slot}` : "new")} initial={initial} repeating={Boolean(repeating)} />;
 }
 
 function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: boolean }) {
@@ -101,7 +104,7 @@ function CreateForm({ initial, repeating }: { initial: PlanForm; repeating: bool
             onClick={() =>
               actions.run({ type: "publish", draft }, {
                 success: "Your plan is published.",
-                onDone: (next) => router.push(`/plans/${newPlan(state, next)}`),
+                onDone: (next) => { dropDraft("create"); router.push(`/plans/${newPlan(state, next)}`); },
               })
             }
           >
@@ -253,6 +256,7 @@ function Demand({ onUse }: DemandProps) {
           </li>
         ))}
       </ul>
+      <Link className="text-link" href="/ask?help=start">Help me choose what to start</Link>
     </section>
   );
 }

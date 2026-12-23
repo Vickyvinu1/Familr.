@@ -9,6 +9,7 @@ import { planFor, readyReply, responder } from "@/lib/domain/practice";
 import { readMessage } from "@/lib/domain/share";
 import { openThreads } from "@/lib/domain/social";
 import type { Message } from "@/lib/domain/social-types";
+import { dropDraft, readDraft } from "@/lib/drafts";
 import { AiTag } from "./ai-tag";
 import { useFamilr } from "./familr-provider";
 import { WordsField } from "./fields";
@@ -42,7 +43,7 @@ function linesOf(messages: Message[]) {
 
 export function Talk({ threadKey, ai }: { threadKey: string; ai: AiMode }) {
   const { state, actions, meta } = useFamilr();
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(() => readDraft(threadKey));
   const [answering, setAnswering] = useState("");
   const [helpFirst, setHelpFirst] = useState(false);
   const model = useAi(ai);
@@ -127,7 +128,7 @@ export function Talk({ threadKey, ai }: { threadKey: string; ai: AiMode }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (answering) return;
-          actions.run({ type: "say", key: threadKey, body }, { onDone: () => setBody("") });
+          actions.run({ type: "say", key: threadKey, body }, { onDone: () => { setBody(""); dropDraft(threadKey); } });
         }}
       >
         <WordsField label="Your message" value={body} max={1000} rows={3} hint={state.practice ? HINTS[model.mode] : undefined} onValue={setBody} />
