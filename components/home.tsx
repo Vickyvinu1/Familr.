@@ -72,7 +72,7 @@ export function Home() {
       {lead.ahead ? null : <Lead action={lead} />}
       {next ? (
         <div className={hasWaiting ? "home-top" : undefined}>
-          <section>
+          <section className="coming-up">
             <h2>Coming up</h2>
             <NextCard item={next} />
           </section>
@@ -80,7 +80,7 @@ export function Home() {
         </div>
       ) : waiting}
       {others.length ? <ul className="also">{others.map((action) => <Also key={action.key} action={action} />)}</ul> : null}
-      <MoodPicker />
+      <MoodPicker shown={guided} />
 
       {next ? null : (
         <section className="first">
@@ -218,10 +218,10 @@ function Also({ action: { key, title, text, href, link, dismissible } }: { actio
 }
 
 /** Lives on this page only. How someone feels today isn’t saved anywhere. */
-function MoodPicker() {
+function MoodPicker({ shown }: { shown: ReadonlySet<string> }) {
   const { state } = useFamilr();
   const [mood, setMood] = useState<Mood | null>(null);
-  const action = mood ? forMood(state, mood) : null;
+  const action = mood ? forMood(state, mood, shown) : null;
   return (
     <section className="mood">
       <h2>What feels right today?</h2>

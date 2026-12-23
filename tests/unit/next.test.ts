@@ -95,6 +95,9 @@ describe("how today feels", () => {
     const state = { ...guest, preferences: looking({ locality: "hsr", budget: "200" }) };
     expect(forMood(state, "quiet").item).not.toHaveProperty("stages");
     expect(forMood(state, "company").item).toHaveProperty("stages");
+    // It offers something else than what’s already on the page
+    const first = forMood(state, "company").item!.id;
+    expect(forMood({ ...state, preferences: looking({}) }, "company", new Set([first])).item?.id).not.toBe(first);
     expect(forMood(state, "help").href).toBe("/buddy");
     for (const mood of ["quiet", "company", "activity"] as const) expect(forMood(state, mood).item?.locality ?? "hsr").toBe("hsr");
   });

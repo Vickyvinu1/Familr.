@@ -140,19 +140,23 @@ export const MOODS = { quiet: "Some quiet time", company: "Company", activity: "
 export type Mood = keyof typeof MOODS;
 
 /** Answers how someone feels today, and forgets it. Limits they’ve set still hold, and so does wanting to be alone. */
-export function forMood(state: State, mood: Mood): Action {
+export function forMood(state: State, mood: Mood, shown: ReadonlySet<string> = new Set()): Action {
   if (mood === "help") return HELP;
   const base = { ...lookingFor(state), wants: [] };
   const active: Interest[] = ["badminton", "walks"];
-  const today = (outing: Outing) => canGo(outing, state.today, state);
-  const quiet = () => {
-    const { outings } = search(state, { ...base, company: "alone" });
-    return outings.find(today) ?? outings.find((outing) => nextOpenDay(outing, state));
+  const joinable = (plan: Plan) => seatsLeft(state, plan.stages[0]) > 0 && !state.stages[plan.stages[0].id];
+  const options = (): (Plan | Outing)[] => {
+    if (mood === "quiet") {
+      const { outings } = search(state, { ...base, company: "alone" });
+      return [...outings.filter((outing) => canGo(outing, state.today, state)), ...outings.filter((outing) => nextOpenDay(outing, state))];
+    }
+    if (mood === "company") return search(state, { ...base, company: base.company === "alone" ? "any" : base.company }).plans.filter(joinable);
+    const found = search(state, { ...base, interests: active });
+    return [...found.plans.filter(joinable), ...found.outings, ...found.alone];
   };
-  const item: Plan | Outing | undefined = mood === "quiet" ? quiet()
-    : mood === "company"
-      ? search(state, { ...base, company: base.company === "alone" ? "any" : base.company }).plans.find((plan) => seatsLeft(state, plan.stages[0]) > 0 && !state.stages[plan.stages[0].id])
-      : (() => { const found = search(state, { ...base, interests: active }); return [...found.plans.filter((plan) => seatsLeft(state, plan.stages[0]) > 0 && !state.stages[plan.stages[0].id]), ...found.outings, ...found.alone][0]; })();
+  // Something that isn’t on the page already, when there is one
+  const found = options();
+  const item = found.find(({ id }) => !shown.has(id)) ?? found[0];
   if (!item) return { key: `mood-${mood}`, kind: "none", title: "Nothing that fits your choices right now", text: "You could widen them, or tell hosts what you’d join.", href: "/explore", link: "Look on Explore" };
   const when = "stages" in item ? `${formatShortDate(item.stages[0].date)}, ${formatRange(item.stages[0].start, item.stages[0].end)}` : dayText(item, state.today).replace(/\.$/, "");
   return { key: `mood-${mood}`, kind: "match", item, title: item.title, text: `${when}. ${factLine(state, item)}.`, href: `/plans/${item.id}`, link: "stages" in item ? "See this plan" : "See this place" };

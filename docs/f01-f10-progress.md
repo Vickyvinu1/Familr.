@@ -1,5 +1,84 @@
 # F01–F10 progress
 
-Started 23 December 2026 from `d911623` on branch `claude/project-thread-hb3hdh`.
+Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Not merged and not deployed.
 
-**Baseline before any change:** 123 unit tests, types, build, 51 browser tests (360, 768 and 1440 px), 20 live tests and every database check passed. No failures. Live tests ran on local Postgres 16, supabase/auth 2.200.0 and PostgREST 13.0.7.
+**In short:** all ten are implemented and pass locally. None has been verified on staging, because there is no staging. Public rollout is blocked by the plan’s own rule on sample bookings, and by email delivery nobody has exercised.
+
+## Status
+
+| Ticket | Implemented | Tested locally | Staging | Next action |
+|---|---|---|---|---|
+| F01 Sample inventory | Yes, behind a switch | Yes | Not verified | Decide whether to close made-up plans |
+| F02 Location and fit | Yes | Yes | Not verified | None |
+| F03 Hours | Yes | Yes | Not verified | Confirm hours with each venue |
+| F04 Demand form | Yes | Yes | Not verified | None |
+| F05 Onboarding | Yes | Yes | Not verified | Try it with newcomers |
+| F06 Home | Yes | Yes | Not verified | None |
+| F07 Plan details | Yes | Yes | Not verified | Ask hosts of older plans to fill gaps |
+| F08 Sign-in and joining | Yes | Yes | **Email delivery not verified** | Exercise with authorised staging accounts |
+| F09 Measuring | Yes, switched off | Yes | Inactive | Approve retention and consent wording, then switch on |
+| F10 Food | Yes | Yes | Not verified | Record cuisine and diet for the real places |
+
+## Evidence by ticket
+
+Unit tests are in `tests/unit`, browser tests in `tests/e2e`, live tests in `tests/live` and database checks in `supabase/tests`. Pictures are in [evidence](evidence/), named by screen size.
+
+| Ticket | Main files | What proves it |
+|---|---|---|
+| F01 | `migrations/…100000_plan_origin.sql`, `reports/inventory.sql` | `first_week.sql`; live “made-up plans can’t be found or joined once they’re closed” |
+| F02 | `lib/domain/fit.ts`, `components/explore.tsx` | `discovery.test.ts`; Rohan’s walkthrough; `rohan-explore-hsr`, `rohan-other-areas` |
+| F03 | `lib/domain/opening.ts`, `migrations/…100010_opening_and_food.sql` | `opening.test.ts` with the UTC and India boundary; live “a closed day can’t be chosen…”; `closed-day` |
+| F04 | `lib/domain/demand.ts`, `components/explore.tsx` | `preferences.test.ts`; “a chosen area stays…”; live “one request to hosts, however often it’s pressed” |
+| F05 | `lib/domain/wants.ts`, `components/welcome-form.tsx`, `lib/preferences.ts` | `preferences.test.ts`; Meera’s walkthrough by keyboard; `welcome` |
+| F06 | `lib/domain/next.ts`, `components/home.tsx` | `next.test.ts`, one case per row and for conflicts; `rohan-home-upcoming`, `kavya-home-returning`, `guest-home` |
+| F07 | `lib/domain/details.ts`, `components/{create,plan-page,stage-choices}.tsx`, `migrations/…100020_plan_details.sql` | `details.test.ts`; ₹230 and ₹150 in Rohan’s walkthrough; details kept in the live test; `rohan-total-over-budget`, `host-published` |
+| F08 | `lib/intent.ts`, `components/familr-provider.tsx`, `migrations/…100030_fresh_confirmation.sql` | `intent.test.ts`; live tests for the last place, a new tab, a changed price, an expired code and signing out |
+| F09 | `lib/analytics/events.ts`, `lib/live/measure.ts`, `migrations/…100040_measurement.sql`, `reports/measures.sql` | `analytics.test.ts`; known totals in `first_week.sql`; “each step is noted once…” |
+| F10 | `lib/domain/food.ts`, `components/food-fields.tsx` | `preferences.test.ts`; solo diner’s walkthrough; `diner-nothing-here`, `diner-rajasthani` |
+
+## Walkthroughs
+
+Demo data, fictional people, starting Thursday 7 January 2027. All five pass at 360, 768 and 1440 px in `tests/e2e/first-week.spec.ts`.
+
+| Person | Expected | Actual |
+|---|---|---|
+| Kavya | Skips, finds a free walk alone, logs it, comes back | Two free solo walks and no group. Private in Journey. Home offers the same walk again |
+| Rohan | HSR badminton within ₹200, optional chai, joins, repeats | One plan and one waitlist, both in HSR. ₹230 warned as ₹30 over, ₹150 without chai. Next session opens with nothing booked |
+| Meera | Practical help, family option, duration | Goes to City Buddy without an account. The family plan shows 120 minutes and makes no claim about children coming |
+| Local host | Beginner game from anonymous demand | Totals only. A flat number is refused as a meeting place. Details survive publish and reload |
+| Solo diner | Switches to food, asks for a familiar cuisine | Request form follows. Jayanagar honestly has nothing. One Rajasthani match elsewhere, one unknown place kept apart |
+
+## Results on 23 December 2026
+
+| Check | Before | After |
+|---|---|---|
+| Unit | 123 passed | 208 passed |
+| Types and build | Passed | Passed |
+| Browser at three sizes, with accessibility checks | 51 passed | 84 passed |
+| Database | Passed | Passed, with `first_week.sql` added |
+| Live app on local servers, phone and desktop | 20 passed | 33 passed, 1 skipped on purpose |
+| Version `d911623` on the new database | | 20 passed |
+
+The skipped one changes a switch shared by the whole database, so it runs on phone only. The last-place live test failed once because one browser had already seen the other’s booking before it pressed. The test now holds both requests and releases them together. Live tests ran on local Postgres 16, supabase/auth 2.200.0 and PostgREST 13.0.7.
+
+**Upgrade on a copy with the made-up data:** visitors saw 34 plans before and after, and a member 35. Closing made-up plans took a visitor to 0 and left the member the 19 they were part of. Opening it again restored all.
+
+## Release steps, when authorised
+
+1. Back up the database. Run `supabase/reports/inventory.sql`, which only reads.
+2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The app online today works on the new database. The new app doesn’t work on the old one.
+3. Deploy to staging. Check sign-up, redirects, permissions and a real email with authorised accounts.
+4. Deploy the app. Leave measuring off.
+5. Decide on made-up plans. To close them: `update private.switches set is_on = false where name = 'demo_plans_open';`
+
+**Going back:** return to the previous build and keep the new columns. Set `demo_plans_open` to true or `measurement` to false to undo either switch. No migration deletes a person’s data.
+
+## Unresolved
+
+- **Blocks public rollout:** the live version is public and shows made-up people and plans without a label. Vinayak chose to leave them. The switch hides plans only. Communities, posts and buddies need `remove.sql`.
+- **Blocks public rollout:** hosted email delivery is unverified.
+- Real places have no recorded cuisine or diet, so a strict diet on the live version finds only places to check first.
+- Hours come from listed sources and nobody has called the venues.
+- Not tested: a real phone, a person using a screen reader, or many people at once.
+- Measuring is inactive, so there is no baseline and no growth target.
+- The demo and live versions online are older than this branch.

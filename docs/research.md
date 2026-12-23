@@ -26,11 +26,14 @@ Preserved user requests from discovery follow. This is a partial record. Capture
 | Building every module | Build everything |
 | Fixing sign-in | on the platform it is asking for authentication code received on email, however on email I receive signin confirmation link which redirects me to vercel app and then authenticates |
 | Email sender | you can use trulight email to send these authentication emails |
+| First-week improvements | Read docs/Familr_Claude_Code_F01-F10.md carefully. Execute the complete development plan covering F01–F10, without deploying or changing production data |
 
 **Building the prototype, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: the app, rules, database design and tests in this repository. Human edits: none yet. Verification: automated tests, screenshots reviewed by Claude. The prompt the product itself sends is `SYSTEM` in `lib/ai/explain.ts`.
 
 **Building the backend, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: sign-in, the live data layer and the second database migration. Human edits: none yet. Verification: database rules, unit, demo browser and live browser tests, plus Supabase’s own security check.
 
 **Building every module, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: communities, conversations, circles, City Buddy, rewards, paid experiences, safety desk, My Journey and the companion, with real places in the live version. Human edits: none yet. Verification: database rules, unit, demo browser and live browser tests with several accounts, screenshots reviewed by Claude. The companion’s prompt is in `lib/ai/companion.ts`.
+
+**First-week improvements F01–F10, 23 December 2026.** Tool: Claude Code, Claude Opus 5.6. Result: the changes and evidence in [the tracker](f01-f10-progress.md). Human edits: none yet. Decisions by Vinayak: keep the branch on GitHub, keep the live version public, leave the made-up people in place. Verification: database rules, unit, demo browser and live browser tests, an upgrade tried on a copy, screenshots reviewed by Claude. The product’s own AI prompts are unchanged, though `lib/ai/explain.ts` now sends several interests and free time, and never food choices.
 
 For each new entry include tool, purpose, prompt, result, human edits and verification.

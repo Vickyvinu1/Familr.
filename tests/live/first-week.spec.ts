@@ -36,6 +36,17 @@ test("two people reach for the last place, and one gets it", async ({ browser })
   const path = await publish(host, `Last place ${Date.now()}`);
   const both = [await join(browser, "Asha"), await join(browser, "Dev")];
   for (const page of both) await page.goto(path);
+  // Hold each request until both have been sent, so neither screen can learn the outcome before pressing
+  let release = () => {};
+  const bothSent = new Promise<void>((resolve) => (release = resolve));
+  let sent = 0;
+  for (const page of both) {
+    await page.route("**/rpc/confirm_places", async (route) => {
+      if (++sent === 2) release();
+      await bothSent;
+      await route.continue();
+    });
+  }
   await Promise.all(both.map((page) => page.getByRole("button", { name: "Join badminton" }).click()));
   await expect(async () => {
     const sees = await Promise.all(both.map(async (page) => [await page.getByText("Your place is confirmed.").count(), await page.getByText("so nothing was booked").count()].join()));
