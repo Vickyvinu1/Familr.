@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { agree, CAN_MEASURE, hasAgreed } from "@/lib/live/measure";
 import { ConfirmButton } from "./confirm-button";
@@ -14,6 +15,7 @@ export function Account() {
         <h2>Already a member?</h2>
         <button type="button" className="button button-outline" onClick={actions.signIn}>Sign in</button>
         {CAN_MEASURE ? <Measure /> : null}
+        <Policies />
       </section>
     );
   }
@@ -31,9 +33,12 @@ export function Account() {
       >
         Delete my account
       </ConfirmButton>
+      <Policies />
     </section>
   );
 }
+
+const Policies = () => <div className="links"><Link href="/privacy">How we use your data</Link><Link href="/terms">Terms of use</Link></div>;
 
 /** Off until someone turns it on, and kept in this browser */
 function Measure() {

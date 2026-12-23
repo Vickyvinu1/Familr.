@@ -15,7 +15,7 @@ const TRY_AGAIN = "That didn’t work. Check your connection and try again.";
 export const emptyState = (): State => ({
   version: 1, today: "2000-01-01", time: "00:00", account: null, member: null, preferences: NO_PREFERENCES, search: null, dismissed: [],
   plans: [], published: [], outings: [], people: {}, requests: [], daysAhead: 28,
-  saved: [], stages: {}, offerEnds: {}, released: {}, demand: [], reconnections: {}, social: emptySocial(), visits: {},
+  saved: [], stages: {}, offerEnds: {}, released: {}, demand: [], reconnections: {}, social: emptySocial(), visits: {}, myPlaces: [],
 });
 
 type Outcome = { data?: unknown; error: { code?: string; message: string } | null };
@@ -123,6 +123,11 @@ export async function send(client: SupabaseClient, state: State, command: Comman
       return client.from("demand").upsert({ ...command.entry, member_id: await own() }, ignoreRepeats);
     case "log-visit":
       return client.from("visits").upsert({ member_id: await own(), outing_id: command.outingId }, ignoreRepeats);
+    case "keep-place":
+    case "drop-place":
+    case "note-place":
+    case "went-place":
+      return client.rpc("act_place", { command });
     case "set-preferences":
     case "set-search":
     case "dismiss":

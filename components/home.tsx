@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { demandTotals } from "@/lib/domain/demand";
 import { search } from "@/lib/domain/fit";
 import { forMood, MOODS, nextActions, type Action, type ActionKind, type Mood } from "@/lib/domain/next";
+import { nameless, toDo } from "@/lib/domain/places";
 import { ahead, keepsakes, totalOutings } from "@/lib/domain/progress";
 import { attendedPlans, findOuting, findPlan, isPast, peopleAt } from "@/lib/domain/selectors";
 import { openThreads } from "@/lib/domain/social";
@@ -34,7 +35,7 @@ import { Scene } from "./scene";
 const FIRST_SHOWN = 6;
 const PAST_SHOWN = 6;
 
-export function Home() {
+export function Home({ mapOpen }: { mapOpen: boolean }) {
   const { state, actions, meta } = useFamilr();
   const router = useRouter();
   const [all, setAll] = useState(false);
@@ -65,6 +66,7 @@ export function Home() {
     const item = plan && isPast(state, plan) ? undefined : (plan ?? findOuting(state, id));
     return item ?? [];
   });
+  const goTo = toDo(state).slice(0, 3);
   const waiting = <Waiting past={been} guidance={guidance} />;
   const hasWaiting = guidance.length + waitingRows(state, been).length > 0;
 
@@ -160,6 +162,7 @@ export function Home() {
       <div className="links">
         <Link href={exploreHref(state.preferences)}>See everything on Explore</Link>
         <Link href="/ask">Not sure? Talk it through</Link>
+        {mapOpen ? <Link href="/nearby">See what’s around on a map</Link> : null}
         <Link href="/">Change what you’re looking for</Link>
       </div>
 
@@ -167,6 +170,14 @@ export function Home() {
         <section>
           <h2>Saved</h2>
           <ul className="thumbs">{saved.map((item) => <li key={item.id}><Scene name={sceneFor(item)} sizes="6rem" /><Link href={`/plans/${item.id}`}>{item.title}</Link></li>)}</ul>
+        </section>
+      ) : null}
+
+      {state.myPlaces.length ? (
+        <section>
+          <h2>Your places</h2>
+          {goTo.length ? <ul className="simple-list">{goTo.map((place) => <li key={place.id}><p>{nameless(place)}{place.on ? `, ${formatShortDate(place.on)}` : ""}</p></li>)}</ul> : <p>You’ve kept {state.myPlaces.length === 1 ? "one place" : `${state.myPlaces.length} places`} from the map.</p>}
+          <Link className="text-link" href="/places">See all your places</Link>
         </section>
       ) : null}
 

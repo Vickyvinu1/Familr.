@@ -80,6 +80,7 @@ function EmailStep({ account, continues, onSent, onCancel }: EmailProps) {
     <form onSubmit={submit} noValidate className="stack">
       <h2 id="register-title">Sign in or join with your email</h2>
       <p className="muted">There’s no password. {continues ? "We’ll finish what you started right after this. " : ""}Other members never see your email.</p>
+      <p className="muted">By joining you agree to the <a href="/terms" target="_blank">terms of use</a> and <a href="/privacy" target="_blank">how we use your data</a>.</p>
       <div className="field">
         <label htmlFor="register-email">Email</label>
         <input {...field("email")} type="email" autoComplete="email" inputMode="email" />

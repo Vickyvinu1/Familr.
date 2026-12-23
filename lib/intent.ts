@@ -6,9 +6,9 @@ export type Intent = { id: string; command: Command; success?: string; from: str
 const KEY = "familr:intent";
 const HOUR = 3_600_000;
 /** Things that are safe to finish later. Nothing with someone’s own words in it is kept. */
-const KEPT: ReadonlySet<Command["type"]> = new Set(["confirm", "join-waitlist", "register-demand", "toggle-saved", "plan-outing", "log-visit"] as const);
+const KEPT: ReadonlySet<Command["type"]> = new Set(["confirm", "join-waitlist", "register-demand", "toggle-saved", "plan-outing", "log-visit", "keep-place"] as const);
 
-const PAGES = /^\/(home|explore|create|circles|community|buddy|journey|rewards|ask|creator|plans\/[a-z0-9-]{1,60}|community\/[a-z0-9-]{1,60})$/;
+const PAGES = /^\/(home|explore|nearby|places|create|circles|community|buddy|journey|rewards|ask|creator|plans\/[a-z0-9-]{1,60}|community\/[a-z0-9-]{1,60})$/;
 const FILTERS = new Set(["interest", "area", "with", "budget", "when", "for", "wider", "repeat"]);
 /** Only pages of ours, with only the filters we know. Anything else goes Home. */
 export function safePath(path: unknown): string {

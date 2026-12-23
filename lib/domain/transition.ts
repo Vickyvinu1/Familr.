@@ -3,6 +3,7 @@ import { mutualChoices } from "@/lib/demo/people";
 import { looksPrivate, tidyDetails } from "./details";
 import { attended, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIsPast } from "./selectors";
 import { amountOf } from "./fit";
+import { isPlaceCommand, placeTransition } from "./places";
 import { advanceSocial, settle, socialTransition } from "./social";
 import { addDays, nextWeekday } from "./time";
 import type { Command, Plan, PlanDraft, Result, Seen, Stage, StageStatus, State } from "./types";
@@ -19,6 +20,7 @@ export function transition(state: State, command: Command): Result {
   if (!state.member && !GUEST_COMMANDS.has(command.type)) {
     return fail("Add your first name to continue.");
   }
+  if (isPlaceCommand(command)) return placeTransition(state, command);
   switch (command.type) {
     case "register": {
       const name = command.name.trim();
