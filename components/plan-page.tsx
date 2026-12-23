@@ -115,6 +115,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
             <h2>Before you go</h2>
             <dl className="facts">
               {goodForLine(plan) ? <><dt>Good for</dt><dd>{plan.goodFor}</dd></> : null}
+              {plan.bring ? null : <><dt>Bring</dt><dd>Agree the details with your group.</dd></>}
               {facts.map(({ name, value }) => (value ? <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment> : null))}
               <dt>Your host</dt><dd>{mine ? "You" : `${hostName(state, plan)}. familr doesn’t check who hosts are, so meet in public.`}</dd>
               <dt>Changing your mind</dt><dd>{plan.cancellation}</dd>
@@ -197,7 +198,7 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
             <dt>Best time</dt><dd>{formatRange(outing.bestFrom, outing.bestTo)}</dd>
             <dt>Takes about</dt><dd>{outing.minutes}&nbsp;minutes</dd>
             <dt>Cost</dt><dd>{costText(outing.cost)}</dd>
-            <dt>Listed hours</dt><dd>{outing.place ? <>{outing.place.hours}<br /></> : null}{openDays(outing)}.{dayStatus(outing, state.today).status === "unknown" ? "" : ` ${dayText(outing, state.today)}`}</dd>
+            <dt>Open</dt><dd>{outing.place ? <>{outing.place.hours}<br /></> : null}{openDays(outing)}.{dayStatus(outing, state.today).status === "unknown" ? "" : ` ${dayText(outing, state.today)}`}</dd>
             {outing.place ? <><dt>Address</dt><dd>{outing.place.address}</dd></> : null}
             <dt>Area</dt><dd>{LOCALITIES[outing.locality]}</dd>
             <dt>Good to know</dt><dd>{outing.tip}</dd>

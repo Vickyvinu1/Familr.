@@ -42,7 +42,7 @@ export type Results = Found & {
   /** Fits everything we know, but not what someone needs from the food */
   unconfirmed: Array<Plan | Outing>;
   /** Fits everything except the area */
-  elsewhere: Found;
+  elsewhere: Found & { alone: Outing[] };
 };
 
 const suitsTimes = (plan: Plan, { availability }: Preferences) => {
@@ -71,7 +71,11 @@ export function search(state: State, preferences: Preferences): Results {
     outings: solo.filter((outing) => here(outing) && sure(outing)),
     alone: company === "small" ? outings.filter((outing) => here(outing) && sure(outing)) : [],
     unconfirmed: [...plans, ...solo].filter((item) => here(item) && foodFit(item, food) === "unconfirmed"),
-    elsewhere: { plans: plans.filter((plan) => away(plan) && sure(plan)), outings: solo.filter((outing) => away(outing) && sure(outing)) },
+    elsewhere: {
+      plans: plans.filter((plan) => away(plan) && sure(plan)),
+      outings: solo.filter((outing) => away(outing) && sure(outing)),
+      alone: company === "small" ? outings.filter((outing) => away(outing) && sure(outing)) : [],
+    },
   };
 }
 

@@ -3,7 +3,7 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
 import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import Link from "next/link";
-import { formatRupees, goodForLine, lookingFor } from "@/lib/domain/fit";
+import { explainFit, formatRupees, goodForLine, lookingFor } from "@/lib/domain/fit";
 import { hasFoodChoice, foodFit, unknownFood } from "@/lib/domain/food";
 import { openDays } from "@/lib/domain/opening";
 import { seatsLeft } from "@/lib/domain/selectors";
@@ -24,12 +24,13 @@ export function placesText(left: number): string {
   return left === 1 ? "1 place left" : `${left} places left`;
 }
 
-/** What we don’t know about the food, when someone asked for something particular. Otherwise who it’s good for, in the host’s words. */
+/** What we don’t know about the food, when someone asked for something particular. Otherwise why it could suit them, or who it’s good for in the host’s words. */
 function Note({ item }: { item: Plan | Outing }) {
   const { state } = useFamilr();
-  const { food } = lookingFor(state);
+  const looking = lookingFor(state);
+  const { food } = looking;
   const unknown = item.interest === "food" && hasFoodChoice(food) && foodFit(item, food) === "unconfirmed" ? unknownFood(item, food) : "";
-  const text = unknown ? `We don’t know ${unknown}. Call to check.` : goodForLine(item);
+  const text = unknown ? `We don’t know ${unknown}. Call to check.` : (explainFit(state, looking, item).suits[0] ?? goodForLine(item));
   return text ? <p className="preview-reason">{text}</p> : null;
 }
 

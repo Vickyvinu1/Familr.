@@ -20,7 +20,7 @@ import { Loading } from "./loading";
 import { OutingPreview, PlanPreview } from "./previews";
 
 const SETTLED_MS = 1200;
-const count = ({ plans, outings }: { plans: unknown[]; outings: unknown[] }) => plans.length + outings.length;
+const count = ({ plans, outings, alone = [] }: { plans: unknown[]; outings: unknown[]; alone?: unknown[] }) => plans.length + outings.length + alone.length;
 
 export function Explore() {
   const router = useRouter();
@@ -29,11 +29,12 @@ export function Explore() {
   const known = lookingFor(state);
   const linked = readPreferences(params, known);
   const preferences = linked ?? known;
-  const wider = params.get("wider") === "1";
+  // Other areas are on the page, apart from what matches, until someone puts them away
+  const wider = params.get("wider") !== "0";
   const view = { ...state, search: preferences };
   const results = search(view, preferences);
   const { plans, outings, alone, unconfirmed, elsewhere } = results;
-  const found = count(results);
+  const found = count({ plans, outings });
 
   // A shared link carries filters. Keep them, so plan pages explain the fit against the same choices.
   const linkedKey = linked ? JSON.stringify(linked) : null;
@@ -57,12 +58,12 @@ export function Explore() {
 
   const show = (next: Preferences, wide: boolean) => {
     const href = exploreHref(next);
-    router.replace(wide ? `${href}${href.includes("?") ? "&" : "?"}wider=1` : href, { scroll: false });
+    router.replace(wide ? href : `${href}${href.includes("?") ? "&" : "?"}wider=0`, { scroll: false });
   };
   function change(update: Partial<Preferences>) {
     const next = { ...preferences, ...update };
     actions.run({ type: "set-search", preferences: next });
-    show(next, false);
+    show(next, wider);
   }
   const { interests } = preferences;
   const toggle = (interest: Interest) => change({ interests: interests.includes(interest) ? interests.filter((each) => each !== interest) : [...interests, interest] });
@@ -92,7 +93,7 @@ export function Explore() {
           <FoodFields value={preferences.food} onChange={(food) => change({ food })} />
         </details>
       ) : null}
-      <p className="muted" role="status">{found ? `${found === 1 ? "1 suggestion" : `${found} suggestions`}: ${countText(view, results)}.` : `Nothing matches all of that${places ? ` in ${places}` : ""} yet.`}</p>
+      <p className="muted" role="status">{found === 1 ? "1 suggestion" : `${found} suggestions`}{found ? `: ${countText(view, results)}.` : places ? ` in ${places}` : ""}</p>
 
       {found === 0 ? <Nothing state={view} preferences={preferences} alone={alone.length > 0} onChange={change} /> : null}
 
@@ -104,7 +105,7 @@ export function Explore() {
       ) : null}
       {outings.length ? (
         <section>
-          <h2>On your own</h2>
+          <h2>On your own, any day</h2>
           <Items items={outings} />
         </section>
       ) : null}
@@ -127,7 +128,8 @@ export function Explore() {
           <section>
             <h2>In other areas</h2>
             <p>Outside {places}, with everything else you chose the same. Check the travel time first.</p>
-            <Items items={[...elsewhere.plans, ...elsewhere.outings]} />
+            {elsewhere.plans.length + elsewhere.outings.length ? <Items items={[...elsewhere.plans, ...elsewhere.outings]} /> : null}
+            {elsewhere.alone.length ? <><p>Or go on your own there. These fit everything except the small group.</p><Items items={elsewhere.alone} /></> : null}
             <button type="button" className="button button-quiet" onClick={() => show(preferences, false)}>Only show {places}</button>
           </section>
         ) : (
@@ -173,8 +175,9 @@ function Nothing({ state, preferences, alone, onChange }: { state: State; prefer
   return (
     <section className="empty">
       <h2>Nothing matches all of that yet</h2>
-      <p>{ways.length ? "Changing one thing would help. Everything else stays as you set it." : alone ? "There are places below you could go alone." : "You could tell hosts what you’d join below, or start it yourself."}</p>
+      <p>Try a different budget, or tell hosts what you’d join below.{ways.length ? " Changing one thing would help. Everything else stays as you set it." : alone ? " There are places below you could go alone." : ""}</p>
       <div className="actions">
+        <button type="button" className="button button-outline" onClick={() => onChange({ budget: "any", company: "any" })}>Clear budget and company</button>
         {ways.map(({ key, label, change, count: more }) => <button key={key} type="button" className="button button-outline" onClick={() => onChange(change)}>{label} ({more})</button>)}
       </div>
       <div className="links">

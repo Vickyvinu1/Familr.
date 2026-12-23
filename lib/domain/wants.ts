@@ -3,16 +3,19 @@ import { exploreHref } from "../preferences";
 
 /** What someone hopes for, in their words. Only some of these are activities familr has. */
 export const WANTS = {
-  sport: "A sport to play, starting with badminton",
+  sport: "Playing badminton again",
   food: "Food that tastes familiar",
   outdoors: "A green place to walk",
-  hobbies: "A hobby, such as board games",
+  hobbies: "Board games around a table",
   people: "Meeting people, at my own pace",
   local: "Getting to know the city",
   help: "Help with something practical",
   new: "Trying something new",
 } as const;
 export type Want = keyof typeof WANTS;
+/** The ones with a picture and a list of their own come first. The rest sit behind “More to choose from”. */
+export const FIRST_WANTS: Want[] = ["sport", "food", "outdoors", "hobbies"];
+export const MORE_WANTS: Want[] = ["people", "local", "help", "new"];
 
 const INTEREST_OF: Partial<Record<Want, Interest>> = { sport: "badminton", food: "food", outdoors: "walks", hobbies: "games" };
 export const interestsFor = (wants: Want[]): Interest[] => wants.flatMap((want) => INTEREST_OF[want] ?? []);

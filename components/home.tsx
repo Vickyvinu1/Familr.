@@ -18,7 +18,7 @@ import { attendedPlans, findOuting, findPlan, isPast, peopleAt } from "@/lib/dom
 import { openThreads } from "@/lib/domain/social";
 import { formatDate, formatRange, formatShortDate } from "@/lib/domain/time";
 import { INTERESTS, type Plan, type State } from "@/lib/domain/types";
-import { suggestWeek } from "@/lib/domain/week";
+import { quietSince, suggestWeek } from "@/lib/domain/week";
 import { exploreHref } from "@/lib/preferences";
 import { sceneFor } from "@/lib/scenes";
 import { Account } from "./account";
@@ -42,38 +42,37 @@ export function Home() {
 
   const { social, member } = state;
   const coming = ahead(state);
-  const { lead, more } = nextActions(state);
-  const soonest = coming.find(({ status }) => status !== "cancelled") ?? coming[0];
-  // A place that runs out, or a day that no longer works, takes the big card
-  const urgent = lead.kind === "change" ? coming.find(({ plan, outing, status }) => status !== "cancelled" && (plan ?? outing)?.id === lead.item?.id) : undefined;
-  const next = urgent ?? soonest;
+  const next = coming.find(({ status }) => status !== "cancelled") ?? coming[0];
   const later = coming.filter((item) => item !== next);
-  const returning = [lead, ...more].find(({ kind }) => kind === "returning");
-  // With something in the week already, only what follows from it is added
-  const guidance = [lead, ...more].filter(({ kind }) => !["upcoming", "returning", ...(next ? ["match", "help", "none"] : [])].includes(kind));
-  const guided = new Set(guidance.flatMap(({ item }) => item?.id ?? []));
   const past = keepsakes(state);
   const been = attendedPlans(state);
-  const ideas = member ? suggestWeek(state).filter(({ plan, outing }) => !guided.has((plan ?? outing)!.id)) : [];
-  const known = new Set([...coming, ...ideas].flatMap(({ plan, outing }) => (plan ?? outing)!.id).concat(been.map(({ id }) => id), [...guided]));
+  const ideas = member ? suggestWeek(state) : [];
+  const quiet = member ? quietSince(state) : null;
+  const known = new Set([...coming, ...ideas].flatMap(({ plan, outing }) => (plan ?? outing)!.id).concat(been.map(({ id }) => id)));
   const found = search(state, state.preferences);
   const plans = found.plans.filter((plan) => !known.has(plan.id)).slice(0, 2);
   const outings = found.outings.filter((outing) => !known.has(outing.id)).slice(0, 3 - plans.length);
+  const shown = new Set((ideas.length ? ideas.map(({ plan, outing }) => (plan ?? outing)!) : [...plans, ...outings]).map(({ id }) => id));
+  // What to do next joins the page only where nothing on it says so already
+  const answering = toAnswer(state, been)?.id;
+  const { lead, more } = nextActions(state);
+  const guidance = [lead, ...more].filter(({ kind, item }) =>
+    !["upcoming", "returning", ...(next ? ["match", "help", "none"] : [])].includes(kind)
+    && !(kind === "recent" && item?.id === answering)
+    && !(kind === "match" && item && shown.has(item.id)));
   const saved = state.saved.flatMap((id) => {
     const plan = findPlan(state, id);
     const item = plan && isPast(state, plan) ? undefined : (plan ?? findOuting(state, id));
     return item ?? [];
   });
-  // An answer the guidance already asks for isn’t asked for twice
-  const unasked = been.filter(({ id }) => !guided.has(id));
-  const waiting = <Waiting past={unasked} guidance={guidance} />;
-  const hasWaiting = guidance.length + waitingRows(state, unasked).length > 0;
+  const waiting = <Waiting past={been} guidance={guidance} />;
+  const hasWaiting = guidance.length + waitingRows(state, been).length > 0;
 
   return (
     <div className="page home">
       <header className="hello">
         <h1>{member ? `Hello, ${member.name}. What feels right this week?` : "What do you feel like doing this week?"}</h1>
-        {soonest ? <p className="lede">{soonest.status === "alone" ? "You’ve set aside" : "Your next plan is on"} {formatDate(soonest.date)}.</p> : null}
+        {next ? <p className="lede">{next.status === "alone" ? "You’ve set aside" : "Your next plan is on"} {formatDate(next.date)}.</p> : null}
       </header>
 
       {next ? (
@@ -98,17 +97,6 @@ export function Home() {
         </>
       )}
 
-      {returning ? (
-        <section className="panel">
-          <h2>{returning.title}</h2>
-          <p>{returning.text}</p>
-          <div className="actions">
-            <Link className="button" href={returning.href}>{returning.link}</Link>
-            <Link className="button button-quiet" href="/">Change what I’m looking for</Link>
-          </div>
-        </section>
-      ) : null}
-
       {member ? <Dashboard onDay={() => flushSync(() => setAll(true))} /> : null}
 
       {later.length ? (
@@ -126,11 +114,22 @@ export function Home() {
         </section>
       ) : null}
 
+      {quiet ? (
+        <section className="panel">
+          <h2>It’s been a while since {lowerFirst(quiet.title)}</h2>
+          <p>Fancy that again, or has what you enjoy changed?</p>
+          <div className="actions">
+            <Link className="button" href={quiet.href}>Do it again</Link>
+            <Link className="button button-quiet" href="/explore">Look for something else</Link>
+          </div>
+        </section>
+      ) : null}
+
       {ideas.length ? (
         <section>
           <h2>A few ideas for your week</h2>
           <p>Keep the ones you like. Nothing is booked until you say so.</p>
-          <ByMood shown={guided}><ul className="previews">
+          <ByMood shown={shown}><ul className="previews">
             {ideas.map(({ plan, outing, date, reason }) => {
               const item = (plan ?? outing)!;
               return (
@@ -151,11 +150,11 @@ export function Home() {
       ) : (
         <section>
           <h2>{coming.length ? "If you have more time" : "A few places to start"}</h2>
-          <ByMood shown={guided}><ul className="previews">
+          <ByMood shown={shown}><ul className="previews">
             {plans.map((plan) => <PlanPreview key={plan.id} plan={plan} />)}
             {outings.map((outing) => <OutingPreview key={outing.id} outing={outing} />)}
           </ul></ByMood>
-          {plans.length + outings.length === 0 ? <p>Nothing else fits your usual choices. You can widen them on Explore.</p> : null}
+          {plans.length + outings.length === 0 ? <p>Nothing matches your last filters. Changing the budget or company usually helps.</p> : null}
         </section>
       )}
       <div className="links">
@@ -197,7 +196,7 @@ export function Home() {
   );
 }
 
-/** Lives on this page only. How someone feels today isn’t saved anywhere. Choosing one swaps the list for a single idea. */
+/** Lives on this page only. How someone feels today isn’t saved anywhere. Choosing one puts a single idea above the list. */
 function ByMood({ shown, children }: { shown: ReadonlySet<string>; children: ReactNode }) {
   const { state } = useFamilr();
   const [mood, setMood] = useState<Mood | null>(null);
@@ -208,12 +207,13 @@ function ByMood({ shown, children }: { shown: ReadonlySet<string>; children: Rea
         {(Object.keys(MOODS) as Mood[]).map((each) => <button key={each} type="button" className="button button-outline mood" aria-pressed={mood === each} onClick={() => setMood(mood === each ? null : each)}>{MOODS[each]}</button>)}
       </div>
       <div className="mood-ideas" aria-live="polite">
-        {!idea ? children : idea.item ? (
+        {!idea ? null : idea.item ? (
           <ul className="previews">{"stages" in idea.item ? <PlanPreview plan={idea.item} /> : <OutingPreview outing={idea.item} />}</ul>
         ) : (
           <p>{idea.title} {idea.text} <Link href={idea.href}>{idea.link}</Link></p>
         )}
       </div>
+      {children}
     </>
   );
 }
@@ -221,13 +221,15 @@ function ByMood({ shown, children }: { shown: ReadonlySet<string>; children: Rea
 type Row = { key: string; icon: ReactNode; text: string; href: string; link: string; count?: number; putAway?: string };
 const WAITING_SHOWN = 4;
 
+const toAnswer = (state: State, past: Plan[]) => past.find((plan) => !state.reconnections[plan.id] && peopleAt(state, plan).length > 0);
+
 /** Things only the member can answer, most personal first */
 function waitingRows(state: State, past: Plan[]): Row[] {
   const { social } = state;
-  const toAnswer = past.find((plan) => !state.reconnections[plan.id] && peopleAt(state, plan).length > 0);
+  const answer = toAnswer(state, past);
   const icon = { size: 24, weight: "duotone" as const, "aria-hidden": true };
   return [
-    ...(toAnswer ? [{ key: "answer", icon: <HandWavingIcon {...icon} />, text: `How was ${lowerFirst(toAnswer.title)}? You can say privately who you’d meet again.`, href: `/plans/${toAnswer.id}`, link: "Answer or skip" }] : []),
+    ...(answer ? [{ key: "answer", icon: <HandWavingIcon {...icon} />, text: `How was ${lowerFirst(answer.title)}? You can say privately who you’d meet again.`, href: `/plans/${answer.id}`, link: "Answer or skip" }] : []),
     ...social.requests.filter(({ role, status }) => role === "asker" && status === "offered").map((request) => ({ key: request.id, icon: <HandHeartIcon {...icon} />, text: "", href: "/buddy", link: `${request.person?.name} has offered to help you` })),
     ...social.circles.filter(({ status }) => status === "invited").map((circle) => ({ key: circle.id, icon: <UsersThreeIcon {...icon} />, text: "", href: "/circles", link: `You’re invited to ${circle.name}` })),
     ...openThreads(state).filter(({ key }) => social.unread[key]).map(({ key, title }) => ({ key, icon: <ChatCircleDotsIcon {...icon} />, text: "", href: `/talk/${key}`, link: title, count: social.unread[key] })),
@@ -243,20 +245,19 @@ function Waiting({ past, guidance }: { past: Plan[]; guidance: Action[] }) {
   const { state, actions } = useFamilr();
   const [all, setAll] = useState(false);
   const theirs = waitingRows(state, past);
-  const rows: Row[] = [
-    ...guidance.map(({ key, kind, title, text, href, link, deadline, dismissible }) => {
-      const Icon = NEXT_ICONS[kind];
-      return { key, href, link, icon: <Icon size={24} weight="duotone" aria-hidden />, text: `${/[?!.]$/.test(title) ? title : `${title}.`} ${text}${deadline ? ` Yours until ${formatMoment(deadline)}.` : ""}`, ...(dismissible ? { putAway: title } : {}) };
-    }),
-    ...theirs,
-  ];
+  const added = (kinds: Action[]): Row[] => kinds.map(({ key, kind, title, text, href, link, deadline, dismissible }) => {
+    const Icon = NEXT_ICONS[kind];
+    return { key, href, link, icon: <Icon size={24} weight="duotone" aria-hidden />, text: `${/[?!.]$/.test(title) ? title : `${title}.`} ${text}${deadline ? ` Yours until ${formatMoment(deadline)}.` : ""}`, ...(dismissible ? { putAway: title } : {}) };
+  });
+  // Something that runs out goes first. The rest never pushes what someone is waiting on out of sight.
+  const rows = [...added(guidance.filter(({ kind }) => kind === "change")), ...(all ? theirs : theirs.slice(0, WAITING_SHOWN)), ...added(guidance.filter(({ kind }) => kind !== "change"))];
   if (!rows.length) return null;
   const waits = theirs.length > 0 || guidance.some(({ kind }) => ["change", "recent", "related"].includes(kind));
   return (
     <section className="waiting">
       <h2>{waits ? "Waiting for you" : "A good next step"}</h2>
       <ul>
-        {(all ? rows : rows.slice(0, WAITING_SHOWN)).map(({ key, icon, text, href, link, count, putAway }) => (
+        {rows.map(({ key, icon, text, href, link, count, putAway }) => (
           <li key={key}>
             {icon}
             <div>
@@ -268,7 +269,7 @@ function Waiting({ past, guidance }: { past: Plan[]; guidance: Action[] }) {
           </li>
         ))}
       </ul>
-      {rows.length > WAITING_SHOWN && !all ? <button type="button" className="button button-quiet" onClick={() => setAll(true)}>Show all {rows.length}</button> : null}
+      {theirs.length > WAITING_SHOWN && !all ? <button type="button" className="button button-quiet" onClick={() => setAll(true)}>Show all {theirs.length}</button> : null}
     </section>
   );
 }

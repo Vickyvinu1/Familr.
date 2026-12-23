@@ -125,6 +125,12 @@ main:focus { outline: none; }
 .welcome h1 { font-size: 2rem; line-height: 1.12; }
 .wants { display: grid; gap: 0.5rem; }
 .want { display: flex; align-items: center; gap: 0.875rem; min-height: 3.25rem; padding: 0.5rem 1rem; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); cursor: pointer; transition: background-color 160ms; }
+/* Any number can be chosen, and they keep the round mark they always had */
+.want input { appearance: none; display: grid; place-items: center; border: 1px solid #767676; border-radius: 50%; background: #fff; }
+.want input::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: transparent; }
+.want input:checked { border: 2px solid var(--primary); }
+.want input:checked::before { background: var(--primary); }
+@media (forced-colors: active) { .want input { appearance: auto; } .want input::before { content: none; } }
 .want:hover { background: var(--subtle); }
 .want:has(:checked) { background: var(--selected); border-color: var(--primary); font-weight: 600; }
 .more-choices summary { min-height: 2.75rem; display: flex; align-items: center; color: var(--primary); font-weight: 600; cursor: pointer; }

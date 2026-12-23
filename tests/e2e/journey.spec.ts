@@ -8,8 +8,8 @@ test("from first question to a repeat plan", async ({ page }) => {
 
   await page.goto("/");
   await expectSound(page);
-  await page.getByLabel("A sport to play, starting with badminton").check();
-  await page.getByText("Add your area, company, budget or free time").click();
+  await page.getByLabel("Playing badminton again").check();
+  await page.getByText("Add your area, company or budget").click();
   await page.getByLabel("Area").selectOption("hsr");
   await page.getByLabel("Company").selectOption("small");
   await page.getByRole("button", { name: "Show what fits" }).click();

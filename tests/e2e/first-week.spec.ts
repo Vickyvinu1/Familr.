@@ -50,13 +50,20 @@ test("Rohan finds badminton in HSR, minds the budget, plays and goes again", asy
   await page.goto("/explore?interest=badminton&area=hsr&with=small&budget=200");
   await expect(results(page)).toHaveText("2 suggestions: 1 with other people and 1 with a waitlist.");
   await expect(page.getByText("2 places left, optional chai after")).toBeVisible();
-  for (const elsewhere of ["Weeknight doubles", "The shaded avenue walk", "Half an hour of wall practice"]) await expect(page.getByRole("link", { name: elsewhere })).toHaveCount(0);
+  // Only HSR is counted. Other areas are under their own heading
+  const matches = page.locator("section").filter({ has: page.getByRole("heading", { name: "With other people this week" }) });
+  const others = page.locator("section").filter({ has: page.getByRole("heading", { name: "In other areas" }) });
+  await expect(matches.getByRole("link")).toHaveCount(2);
+  await expect(others.getByRole("link", { name: "Half an hour of wall practice" })).toBeVisible();
+  await expect(others.getByRole("link", { name: "Weeknight doubles" })).toHaveCount(0);
   await expectSound(page);
   await shot(page, "rohan-explore-hsr");
 
-  await test.step("other areas open only when asked, and going back keeps the search", async () => {
+  await test.step("other areas stay apart, can be put away, and going back keeps the search", async () => {
     await page.getByLabel("Budget each time").selectOption("500");
-    await page.getByRole("button", { name: "See other areas (1)" }).click();
+    await page.getByRole("button", { name: "Only show HSR Layout" }).click();
+    await expect(page.getByRole("link", { name: "Weeknight doubles" })).toHaveCount(0);
+    await page.getByRole("button", { name: /^See other areas/ }).click();
     await expect(page.getByRole("heading", { name: "In other areas" })).toBeVisible();
     await expect(results(page)).toHaveText(/^2 suggestions/);
     await shot(page, "rohan-other-areas");
@@ -114,14 +121,15 @@ test("a full part doesn’t block the other one", async ({ page }) => {
 test("Meera asks for practical help and nothing is promised about children", async ({ page }) => {
   await page.goto("/");
   // By keyboard, each one on its own
+  await page.getByText("More to choose from").click();
   const help = page.getByLabel("Help with something practical");
   await help.focus();
   await page.keyboard.press("Space");
-  await page.getByLabel("A hobby, such as board games").focus();
+  await page.getByLabel("Board games around a table").focus();
   await page.keyboard.press("Space");
   await expect(help).toBeChecked();
   await page.keyboard.press("Space");
-  await expect(page.getByLabel("A hobby, such as board games")).not.toBeChecked();
+  await expect(page.getByLabel("Board games around a table")).not.toBeChecked();
   await expect(help).toBeChecked();
   await page.getByRole("button", { name: "Show what fits" }).click();
   await expect(page).toHaveURL(/\/buddy$/);
@@ -235,8 +243,9 @@ test("closed days can’t be picked, and unknown hours say so", async ({ page })
 
 test("two interests, a search that differs, and choices that stay", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("A sport to play, starting with badminton").check();
+  await page.getByLabel("Playing badminton again").check();
   await page.getByLabel("A green place to walk").check();
+  await page.getByText("More to choose from").click();
   await page.getByLabel("Meeting people, at my own pace").check();
   await page.getByRole("button", { name: "Show what fits" }).click();
   await expect(page).toHaveURL(/interest=badminton,walks/);
@@ -245,22 +254,23 @@ test("two interests, a search that differs, and choices that stay", async ({ pag
   await page.getByLabel("Activity").selectOption("food");
   // One changed filter on Explore isn’t a new answer to what someone is looking for
   await page.goto("/");
-  await expect(page.getByLabel("A sport to play, starting with badminton")).toBeChecked();
+  await expect(page.getByLabel("Playing badminton again")).toBeChecked();
   await expect(page.getByLabel("Food that tastes familiar")).not.toBeChecked();
   await page.getByRole("button", { name: "Clear my choices" }).click();
-  await expect(page.getByLabel("A sport to play, starting with badminton")).not.toBeChecked();
+  await expect(page.getByLabel("Playing badminton again")).not.toBeChecked();
 });
 
 test("how today feels gets one idea and isn’t kept", async ({ page }) => {
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "A good next step" })).toBeVisible();
-  await expect(page.getByText("HSR Layout · ₹150 · two places left.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Find a City Buddy" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/You went|How was/);
   await page.getByRole("button", { name: "Some quiet time" }).click();
-  await expect(page.getByRole("heading", { name: "Saturday badminton for beginners" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Filter coffee at the counter" })).toBeVisible();
-  // Not the place that’s suggested further up already
-  await expect(page.getByRole("heading", { name: "One lap of the lake" })).toHaveCount(0);
+  // One idea that isn’t on the page yet, above the list that was there
+  const idea = page.locator(".mood-ideas").getByRole("heading");
+  await expect(idea).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: await idea.innerText() })).toHaveCount(1);
+  await expect(page.locator(".previews").last().getByRole("listitem")).toHaveCount(3);
   await expectSound(page);
   await shot(page, "guest-home");
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/quiet|mood/);

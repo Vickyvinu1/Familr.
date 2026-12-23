@@ -165,8 +165,10 @@ test("one request to hosts, however often it’s pressed, and nothing left after
   await expect(other.getByText("Round Sheelavanthakere")).toHaveCount(0);
 });
 
-test("a closed day can’t be chosen, and a day that becomes closed is flagged but not moved", async ({ browser }) => {
-  const page = await join(browser, "Joseph");
+test("a closed day can’t be chosen, and a day that becomes closed is flagged but not moved", async ({ browser }, { project }) => {
+  // Each size has its own person, because the database is asked for them by name
+  const name = project.name === "phone" ? "Joseph" : "Josephine";
+  const page = await join(browser, name);
   await page.goto("/explore?interest=food&with=alone");
   await expect(page.getByRole("listitem").filter({ hasText: "Breakfast at MTR in HSR" })).toContainText("Any day except Monday");
   await page.getByRole("link", { name: "Breakfast at MTR in HSR" }).click();
@@ -180,7 +182,7 @@ test("a closed day can’t be chosen, and a day that becomes closed is flagged b
   await page.getByRole("button", { name: "Add to my week" }).click();
   await expect(page.getByText(/^On your week for Tue/)).toBeVisible();
   // As if it had been planned before anyone knew
-  sql(`alter table private.intentions disable trigger check_open_day; update private.intentions set on_date = '${monday}' where member_id = (select id from public.profiles where first_name = 'Joseph' order by created_at desc limit 1); alter table private.intentions enable trigger check_open_day`);
+  sql(`alter table private.intentions disable trigger check_open_day; update private.intentions set on_date = '${monday}' where member_id = (select id from public.profiles where first_name = '${name}' order by created_at desc limit 1); alter table private.intentions enable trigger check_open_day`);
   await page.goto("/home");
   await expect(page.getByText("Breakfast at MTR in HSR needs another day.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "Choose another day" }).click();

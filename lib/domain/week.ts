@@ -1,10 +1,10 @@
-import { factLine, search } from "./fit";
+import { explainFit, goodForLine, search } from "./fit";
 import { canGo } from "./opening";
 import { repeatHref } from "./repeat";
 import { attendedPlans, findOuting, isPast, seatsLeft, upcomingPlans } from "./selectors";
 import { CHALLENGES } from "./social-types";
 import { addDays } from "./time";
-import type { Outing, Plan, State } from "./types";
+import { INTERESTS, type Outing, type Plan, type State } from "./types";
 
 export type WeekItem = { date: string; plan?: Plan; outing?: Outing };
 export type Suggestion = ({ plan: Plan; outing?: undefined } | { outing: Outing; plan?: undefined }) & { date: string; reason: string };
@@ -54,10 +54,10 @@ export function suggestWeek(state: State): Suggestion[] {
     && seatsLeft(state, each.stages[0]) > 0 && !each.stages.some((stage) => state.stages[stage.id]));
   if (plan) {
     take(plan.stages[0].date);
-    ideas.push({ plan, date: plan.stages[0].date, reason: factLine(state, plan) });
+    ideas.push({ plan, date: plan.stages[0].date, reason: explainFit(state, state.preferences, plan).suits[0] ?? goodForLine(plan) ?? `${INTERESTS[plan.interest]}, which you enjoy.` });
   }
   const outing = [...outings, ...alone].find((each) => !state.visits[each.id] && !planned.has(each.id) && openDay(each));
-  if (outing) ideas.push({ outing, date: openDay(outing)!, reason: factLine(state, outing) });
+  if (outing) ideas.push({ outing, date: openDay(outing)!, reason: explainFit(state, state.preferences, outing).suits[0] ?? "Nothing to book and nobody to meet." });
   return ideas;
 }
 

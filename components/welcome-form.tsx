@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AVAILABILITY, BUDGETS, COMPANY, LOCALITIES, NO_PREFERENCES, type Preferences } from "@/lib/domain/types";
-import { destination, toggleWant, WANTS, wantsIn, type Want } from "@/lib/domain/wants";
+import { destination, FIRST_WANTS, MORE_WANTS, toggleWant, WANTS, wantsIn, type Want } from "@/lib/domain/wants";
 import { isBlank } from "@/lib/preferences";
 import { useFamilr } from "./familr-provider";
 import { SelectField } from "./fields";
@@ -17,6 +17,12 @@ export function WelcomeForm() {
   const choices = edited ?? state.preferences;
   const set = (change: Partial<Preferences>) => setEdited({ ...choices, ...change });
   const chosen = wantsIn(choices);
+  const options = (wants: Want[]) => wants.map((want) => (
+    <label key={want} className="want">
+      <input type="checkbox" checked={chosen.includes(want)} onChange={() => setEdited(toggleWant(choices, want))} />
+      <span>{WANTS[want]}</span>
+    </label>
+  ));
 
   return (
     <form
@@ -30,15 +36,17 @@ export function WelcomeForm() {
     >
       <fieldset className="wants">
         <legend className="visually-hidden">What you’d like back in your week. Choose as many as you like.</legend>
-        {(Object.keys(WANTS) as Want[]).map((want) => (
-          <label key={want} className="want">
-            <input type="checkbox" checked={chosen.includes(want)} onChange={() => setEdited(toggleWant(choices, want))} />
-            <span>{WANTS[want]}</span>
-          </label>
-        ))}
+        {options(FIRST_WANTS)}
       </fieldset>
+      <details className="more-choices" open={MORE_WANTS.some((want) => wantsIn(state.preferences).includes(want)) || undefined}>
+        <summary>More to choose from</summary>
+        <fieldset className="wants">
+          <legend className="visually-hidden">More you’d like back in your week. Choose as many as you like.</legend>
+          {options(MORE_WANTS)}
+        </fieldset>
+      </details>
       <details className="more-choices">
-        <summary>Add your area, company, budget or free time</summary>
+        <summary>Add your area, company or budget</summary>
         <div className="field-row">
           <SelectField label="Area" value={choices.locality ?? ""} options={LOCALITIES} empty="Anywhere" onChange={(value) => set({ locality: value || null })} />
           <SelectField label="Company" value={choices.company} options={COMPANY} onChange={(value) => set({ company: value || "any" })} />

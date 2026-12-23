@@ -35,7 +35,7 @@ describe("search", () => {
     expect(ids).toContain("sunday-dosa-1");
   });
   it("can find nothing", () => {
-    expect(search(state, prefs({ interests: ["badminton"], budget: "free" }))).toEqual({ plans: [], outings: [], alone: [], unconfirmed: [], elsewhere: { plans: [], outings: [] } });
+    expect(search(state, prefs({ interests: ["badminton"], budget: "free" }))).toEqual({ plans: [], outings: [], alone: [], unconfirmed: [], elsewhere: { plans: [], outings: [], alone: [] } });
   });
 });
 

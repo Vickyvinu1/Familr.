@@ -18,8 +18,8 @@ export function Reconnect({ plan }: { plan: Plan }) {
   const next = repeatHref(state, plan);
   const again = (
     <>
-      {next.startsWith("/plans/") ? <Link className="button button-outline" href={next}>See the next one</Link> : null}
-      <Link className={next.startsWith("/plans/") ? "button button-quiet" : "button button-outline"} href={`/create?repeat=${plan.id}`}>Plan another one</Link>
+      <Link className="button button-outline" href={`/create?repeat=${plan.id}`}>Plan another one</Link>
+      {next.startsWith("/plans/") ? <Link className="button button-quiet" href={next}>See the next one</Link> : null}
     </>
   );
 
