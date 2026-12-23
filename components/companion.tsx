@@ -4,8 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import type { GeminiMode } from "@/lib/ai/gemini";
 import { advise, candidates, needsHelp, type Advice, type Direction, type Turn } from "@/lib/domain/companion";
-import type { SceneName } from "@/lib/scenes";
+import { lookAround } from "@/lib/domain/nearby";
+import { AREA_CENTRES, FIRST_AREA } from "@/lib/domain/places";
+import { LOCALITIES } from "@/lib/domain/types";
 import { getClient } from "@/lib/live/client";
+import { loadPlaces } from "@/lib/maps/places";
+import type { SceneName } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { WordsField } from "./fields";
 import { Loading } from "./loading";
@@ -22,11 +26,25 @@ const HINTS: Record<GeminiMode, string> = {
   on: "What you write goes to Google’s Gemini, without your name. familr doesn’t keep it. Leave out anything private.",
 };
 
-export function Companion({ ai, mapOpen }: { ai: GeminiMode; mapOpen: boolean }) {
+/** Looked up on the device, so the AI never learns what’s on the map, and nobody is sent to an empty one */
+async function onMap(directions: Direction[]): Promise<{ directions: Direction[]; counts: Record<string, string> }> {
+  const counts: Record<string, string> = {};
+  const places = directions.some(({ search }) => search) ? await loadPlaces().catch(() => null) : null;
+  if (!places) return { directions, counts };
+  const real = directions.filter(({ search, area }) => {
+    if (!search) return true;
+    const { found, wide } = lookAround(places, AREA_CENTRES[area ?? FIRST_AREA], { words: search });
+    if (found.length) counts[search] = `${found.length} ${found.length === 1 ? "place" : "places"} ${wide ? "within 7 km of" : "around"} ${LOCALITIES[area ?? FIRST_AREA]}`;
+    return found.length > 0;
+  });
+  return { directions: real, counts };
+}
+
+export function Companion({ ai }: { ai: GeminiMode }) {
   const { state, meta } = useFamilr();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [answer, setAnswer] = useState<(Advice & { ai: boolean }) | null>(null);
+  const [answer, setAnswer] = useState<(Advice & { ai: boolean; counts?: Record<string, string> }) | null>(null);
   const [busy, setBusy] = useState(false);
   if (!meta.ready) return <Loading />;
   const list = candidates(state);
@@ -46,10 +64,14 @@ export function Companion({ ai, mapOpen }: { ai: GeminiMode; mapOpen: boolean })
       const response = await fetch("/api/companion", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ turns: next, tastes: state.tastes, map: mapOpen, candidates: list.slice(0, 60).map(({ id, title, facts }) => ({ id, title, facts: facts.slice(0, 600) })) }),
+        body: JSON.stringify({ turns: next, tastes: state.tastes, candidates: list.slice(0, 60).map(({ id, title, facts }) => ({ id, title, facts: facts.slice(0, 600) })) }),
       });
       if (!response.ok) throw new Error();
-      setAnswer({ ...(await response.json()), ai: true });
+      const advice: Advice = await response.json();
+      const { directions, counts } = await onMap(advice.directions);
+      // Everything it suggested came up empty
+      if (advice.directions.length && !directions.length) throw new Error();
+      setAnswer({ ...advice, directions, counts, ai: true });
     } catch {
       own();
     }
@@ -87,7 +109,7 @@ export function Companion({ ai, mapOpen }: { ai: GeminiMode; mapOpen: boolean })
                 <div className="actions">{answer.question.choices.map((choice) => <button key={choice} type="button" className="button button-outline" onClick={() => say(choice)}>{choice}</button>)}</div>
               </div>
             ) : null}
-            <ul className="cards">{answer.directions.map((each) => <Way key={each.id ?? each.search} way={each} href={list.find(({ id }) => id === each.id)?.href} facts={answer.ai ? list.find(({ id }) => id === each.id)?.facts : undefined} />)}</ul>
+            <ul className="cards">{answer.directions.map((each) => <Way key={each.id ?? each.search} way={each} href={list.find(({ id }) => id === each.id)?.href} count={each.search ? answer.counts?.[each.search] : undefined} facts={answer.ai ? list.find(({ id }) => id === each.id)?.facts : undefined} />)}</ul>
             {!answer.ai && mode !== "off" && !needsHelp(turns.map((turn) => turn.text).join(". ")) ? <p className="hint">The AI isn’t answering right now, so this matches your words to what’s on familr.</p> : null}
             {answer.ai && answer.taste ? <Remember key={answer.taste} note={answer.taste} /> : null}
             {answer.ai && answer.directions.length ? <p className="hint">Suggested by AI. Check the details on each page before you go.</p> : null}
@@ -104,7 +126,7 @@ export function Companion({ ai, mapOpen }: { ai: GeminiMode; mapOpen: boolean })
   );
 }
 
-function Way({ way, href, facts }: { way: Direction; href?: string; facts?: string }) {
+function Way({ way, href, facts, count }: { way: Direction; href?: string; facts?: string; count?: string }) {
   const map = way.search ? `/nearby?${new URLSearchParams({ ...(way.area ? { area: way.area } : {}), q: way.search })}` : null;
   return (
     <li>
@@ -112,6 +134,7 @@ function Way({ way, href, facts }: { way: Direction; href?: string; facts?: stri
       <p className={way.weigh ? undefined : "muted"}>{way.why}</p>
       {way.weigh ? <p>Worth weighing up: {way.weigh}</p> : null}
       {facts ? <p className="muted">{facts}</p> : null}
+      {count ? <p className="muted">The map has {count}.</p> : null}
       {map ? <Link className="button button-outline" href={map}>Look for “{way.search}” on the map</Link> : null}
     </li>
   );

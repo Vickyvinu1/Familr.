@@ -42,7 +42,7 @@ export default function Page() {
       {mode === "off" ? null : (
         <section>
           <h2>Suggestions from AI</h2>
-          <p>“Talk it through” sends what you write, what’s on familr, and the notes about your taste that you agreed to keep, to Google’s Gemini. It doesn’t send your name, email, location, saved food choices or connections. familr doesn’t keep the conversation. It only keeps a note if you say yes, and you can remove each one on that page.</p>
+          <p>“Talk it through” sends what you write, the open plans, outings and communities on familr, and the notes about your taste that you agreed to keep, to Google’s Gemini. It doesn’t send your name, email, location, saved places, recommendations, food choices or connections. familr doesn’t keep the conversation. It only keeps a note if you say yes, and you can remove each one on that page.</p>
           {mode === "test" ? <p>This is a test version. Google may use what is sent to improve its products, and people there may read it, so use made-up details.</p> : null}
         </section>
       )}

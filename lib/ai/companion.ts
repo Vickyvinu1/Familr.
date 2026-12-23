@@ -1,4 +1,5 @@
 import { HELP_FIRST, MOST_QUESTIONS, needsHelp, type Advice, type Candidate, type Direction, type Turn } from "@/lib/domain/companion";
+import { PLACE_TYPES } from "@/lib/domain/place-types";
 import { MOST_TASTES, canRemember } from "@/lib/domain/tastes";
 import { LOCALITIES, type Locality } from "@/lib/domain/types";
 import { isGrounded } from "./explain";
@@ -9,14 +10,14 @@ export type CompanionRequest = {
   candidates: Array<Omit<Candidate, "href">>;
   /** Notes the member agreed to keep */
   tastes: string[];
-  /** Whether the map is open, so it may suggest words to look for there */
-  map: boolean;
 };
 
 const MAX_TEXT = 500;
 const MAX_CANDIDATES = 60;
 const MAX_REPLY = 400;
 const MAX_TURNS = 2 * MOST_QUESTIONS + 1;
+
+const KINDS = Object.values(PLACE_TYPES).map(([, label]) => label.toLowerCase()).join(", ");
 
 const SYSTEM = `You help an adult who is new to Bengaluru find out what they would enjoy, like a local friend who respects their time.
 
@@ -27,7 +28,7 @@ If they already said enough, suggest straight away. If you have no questions lef
 
 Each direction is one of these:
 - Something from <list>. Put its exact id in "id", and set "search" and "area" to null.
-- Something to look for on a map, only when the map is open. Put two to five plain words in "search", such as "pottery class" or "quiet bookshop cafe". Set "id" to null, and "area" to an area if they gave one.
+- Something to look for on the map. Put one to three plain English words in "search" that name one kind of place, such as "bookshop", "badminton" or "arts centre". The map finds places by name and by kind, and these are the kinds it knows: ${KINDS}. It knows no mood, price, opening hours or quality, so leave those words out. Set "id" to null, and "area" to an area if they gave one.
 Use the list first when something in it really fits.
 
 "title" is a few plain words. "why" is one sentence that ties it to what they said. "weigh" is one honest thing to weigh up, such as effort, noise, cost or having to talk to people. For the list, use only facts from the list. For a map search, speak only about that kind of place in general.
@@ -67,13 +68,13 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 export function parseCompanionRequest(body: unknown): CompanionRequest | null {
   if (!isObject(body)) return null;
-  const { turns, candidates, tastes, map } = body;
+  const { turns, candidates, tastes } = body;
   if (!Array.isArray(turns) || turns.length > MAX_TURNS || turns.length % 2 === 0) return null;
   // They take turns, and the member always speaks first and last
   if (!turns.every((turn, index) => isObject(turn) && turn.from === (index % 2 ? "familr" : "member") && isText(turn.text, MAX_TEXT))) return null;
   if (!Array.isArray(candidates) || candidates.length > MAX_CANDIDATES || !candidates.every((each) => isObject(each) && isText(each.id, 80) && isText(each.title, 100) && isText(each.facts, 600))) return null;
-  if (!Array.isArray(tastes) || tastes.length > MOST_TASTES || !tastes.every((note) => isText(note, 120)) || typeof map !== "boolean") return null;
-  return { turns: turns.map(({ from, text }) => ({ from, text })), candidates: candidates.map(({ id, title, facts }) => ({ id, title, facts })), tastes, map };
+  if (!Array.isArray(tastes) || tastes.length > MOST_TASTES || !tastes.every((note) => isText(note, 120))) return null;
+  return { turns: turns.map(({ from, text }) => ({ from, text })), candidates: candidates.map(({ id, title, facts }) => ({ id, title, facts })), tastes };
 }
 
 /** Email addresses and phone numbers have no part in this, so they never leave. */
@@ -81,14 +82,14 @@ export const hideContacts = (words: string) => words.replace(/[^\s@]+@[^\s@]+\.[
 
 const LINK = /https?:|www\.|\.(com|in|org|net)\b/i;
 
-function readDirection(value: unknown, { candidates, map }: CompanionRequest, facts: string): Direction | null {
+function readDirection(value: unknown, { candidates }: CompanionRequest, facts: string): Direction | null {
   if (!isObject(value)) return null;
   const { title, why, weigh, id, search, area } = value;
   if (!isText(title, 80) || !isText(why, 300) || !isText(weigh, 300) || ![title, why, weigh].every((part) => isGrounded(part, facts) && !LINK.test(part))) return null;
   const words = { title: title.trim(), why: why.trim(), weigh: weigh.trim() };
   const known = candidates.find((each) => each.id === id);
   if (known) return { ...words, id: known.id, search: null, area: null };
-  if (id || !map || !isText(search, 60) || LINK.test(search) || /\d/.test(search)) return null;
+  if (id || !isText(search, 60) || LINK.test(search) || /\d/.test(search)) return null;
   return { ...words, id: null, search: search.trim(), area: typeof area === "string" && Object.hasOwn(LOCALITIES, area) ? (area as Locality) : null };
 }
 
@@ -117,14 +118,14 @@ function readAdvice(answer: string, request: CompanionRequest, questionsLeft: nu
 /** Null whenever there is no trustworthy answer. The page then uses its own matching. */
 export function createCompanion(ask: Ask) {
   return async (request: CompanionRequest): Promise<Advice | null> => {
-    const { turns, candidates, tastes, map } = request;
+    const { turns, candidates, tastes } = request;
     if (turns.some(({ from, text }) => from === "member" && needsHelp(text))) return { reply: HELP_FIRST, question: null, directions: [], taste: null };
     const questionsLeft = MOST_QUESTIONS - Math.floor(turns.length / 2);
     const system = [
       SYSTEM,
       `<list>\n${candidates.map(({ id, title, facts }) => `${id}: ${title}. ${facts}`).join("\n")}\n</list>`,
       `<notes>\n${tastes.map(hideContacts).join("\n") || "None yet"}\n</notes>`,
-      `The map is ${map ? "open" : "closed"}. Questions left: ${questionsLeft}.`,
+      `Questions left: ${questionsLeft}.`,
     ].join("\n\n");
     try {
       const answer = await ask({ system, schema: SCHEMA, turns: turns.map(({ from, text }) => ({ role: from === "member" ? "user" : "model", text: hideContacts(text) })) });

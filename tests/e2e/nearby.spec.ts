@@ -94,6 +94,12 @@ test("someone outside the covered part of the city is told so", async ({ page, c
   await expect(page.getByText("You’re outside the part of Bengaluru this map covers. Choose an area instead.")).toBeVisible();
 });
 
+test("a suggestion opens the map with its search made", async ({ page }) => {
+  await background(page);
+  await page.goto("/nearby?area=hsr&q=arts+centre");
+  await expect(page.getByText(/^“arts centre”: \d+ places .*HSR Layout/)).toBeVisible();
+});
+
 test("the list works when the map’s background doesn’t answer", async ({ page }) => {
   await background(page, false);
   await page.goto("/nearby");

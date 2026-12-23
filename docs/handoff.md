@@ -119,11 +119,11 @@ Vinayak asked that when someone in a circle searches for something, they see eve
 The second step of the same request. “Talk it through” now uses Gemini instead of Claude, as agreed in the plan.
 
 - **It helps people discover, not only search.** It asks up to three small questions, then offers two or three directions that differ in kind, each with a reason and something to weigh up.
-- **It can’t invent a place.** A direction is either something on familr, by its ID, or a few words to look for on the map. Google’s results never go to Gemini. Unknown IDs, new numbers and links are dropped. If nothing usable is left, the page falls back to matching words.
+- **It can’t invent a place.** A direction is either something on familr, by its ID, or a few words to look for on the map. Gemini is told which kinds of place the map knows, and never what’s on it. The page then counts matches on the device and leaves out a direction with none. Unknown IDs, new numbers and links are dropped. If nothing usable is left, the page falls back to matching words.
 - **It remembers only what someone agrees to.** Up to 12 short notes such as “Likes making things by hand”, each with its own yes and its own way to forget it. Notes about mood, health, religion, diet, money, relationships or politics are never offered. The conversation isn’t stored.
 - **Danger comes first.** Words that suggest harm are caught on the device, before anything is sent, and get 112 and Tele-MANAS 14416 with no suggestions. If Gemini notices it first, the answer is the same.
 - **`GEMINI_MODE` says which account is in use.** Vinayak chose the free account for testing and the paid one before launch. On the free one Google may read what is sent, so the page says to use made-up details. `test` belongs on staging only. A key alone switches nothing on.
-- **What is sent:** what the member typed, with emails and phone numbers removed, the list of what’s on familr, and the notes they agreed to. No name, location, saved food choices or connections.
+- **What is sent:** what the member typed, with emails and phone numbers removed, the list of what’s on familr, and the notes they agreed to. No name, location, saved places, recommendations, food choices or connections. A circle’s own plans are left out of the list.
 - **Release order:** `20261223140000_tastes.sql` before the app, for the same reason as above.
 
 ## Suggested first build and acceptance tests

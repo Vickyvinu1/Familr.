@@ -7,7 +7,7 @@ import { canRemember } from "@/lib/domain/tastes";
 import { transition } from "@/lib/domain/transition";
 
 const request = (over: Partial<CompanionRequest> = {}): CompanionRequest => ({
-  turns: [{ from: "member", text: "Something calm on Sunday" }], tastes: [], map: true,
+  turns: [{ from: "member", text: "Something calm on Sunday" }], tastes: [],
   candidates: [{ id: "outing-1", title: "Demo lake loop", facts: "Alone. Walks and parks, HSR Layout, free. 45 minutes." }], ...over,
 });
 const own = { title: "A slow lake loop", why: "It’s calm and you can go alone.", weigh: "Mornings start early.", id: "outing-1", search: null, area: null };
@@ -35,9 +35,6 @@ describe("the assistant’s answer", () => {
   ])("drops %s", async (_, direction) => {
     expect((await answer(said({ directions: [direction, own] })))?.directions).toEqual([own]);
     expect(await answer(said({ directions: [direction] }))).toBeNull();
-  });
-  it("suggests no map search while the map is closed", async () => {
-    expect((await answer(said(), { map: false }))?.directions).toEqual([own]);
   });
   it("gives nothing it can’t read, and nothing when Gemini fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

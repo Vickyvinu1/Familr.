@@ -39,9 +39,10 @@ const FREE = /free|no money|cheap|budget|broke/i;
 
 const cost = (value: Cost) => (value.kind === "free" ? "free" : `${formatRupees(value.amount)}`);
 
+/** A circle’s own plans are left out: they’re private, and this list goes to the AI. */
 export function candidates(state: State): Candidate[] {
   return [
-    ...allPlans(state).filter((plan) => !plan.cancelled && !isPast(state, plan) && plan.hostId !== "you" && !plan.stages.some((stage) => state.stages[stage.id] === "confirmed")).slice(0, 20).map((plan) => ({
+    ...allPlans(state).filter((plan) => !plan.cancelled && !plan.circleId && !isPast(state, plan) && plan.hostId !== "you" && !plan.stages.some((stage) => state.stages[stage.id] === "confirmed")).slice(0, 20).map((plan) => ({
       id: `plan-${plan.id}`, href: `/plans/${plan.id}`, title: plan.title,
       facts: `With other people. ${INTERESTS[plan.interest]}, ${LOCALITIES[plan.locality]}, ${formatShortDate(plan.stages[0].date)} ${formatRange(plan.stages[0].start, plan.stages[0].end)}, ${cost(plan.stages[0].cost)}, ${seatsLeft(state, plan.stages[0]) ? "has places" : "full, waitlist open"}. ${plan.summary}`,
     })),
