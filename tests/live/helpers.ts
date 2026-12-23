@@ -38,7 +38,7 @@ export async function join(browser: Browser, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   const email = address(name);
   await page.goto("/home");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click();
   await askForEmail(page, email);
   await enterCode(page, email);
   await giveName(page, name);

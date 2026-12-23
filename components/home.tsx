@@ -111,14 +111,14 @@ function Account() {
   const { state, actions } = useFamilr();
   if (!state.account) {
     return (
-      <section className="account">
+      <section className="account" id="account">
         <h2>Already a member?</h2>
         <button type="button" className="button button-outline" onClick={actions.signIn}>Sign in</button>
       </section>
     );
   }
   return (
-    <section className="account">
+    <section className="account" id="account">
       <h2>Your account</h2>
       <p>Signed in as {state.account.email}</p>
       <button type="button" className="button button-outline" onClick={actions.signOut}>Sign out</button>

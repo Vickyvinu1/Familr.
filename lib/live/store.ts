@@ -169,6 +169,9 @@ export function createLiveStore(): LiveStore {
           const client = await getClient();
           const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/home` } });
           if (!error) return null;
+          if (error.code === "email_address_not_authorized") {
+            return "This preview can only email the familr team so far. Use the address of your Supabase account.";
+          }
           return error.status === 429
             ? "Too many emails were sent just now. Wait a minute, then try again."
             : "We couldn’t send an email there. Check the address and try again.";

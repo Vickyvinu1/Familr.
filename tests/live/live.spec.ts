@@ -90,7 +90,7 @@ test("someone returning isn’t asked for a name again, and can leave for good",
   const email = address("Tara");
   const signIn = async () => {
     await page.goto("/home");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click();
     await askForEmail(page, email);
     await enterCode(page, email);
   };
