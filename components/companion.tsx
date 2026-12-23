@@ -40,7 +40,7 @@ async function onMap(directions: Direction[]): Promise<{ directions: Direction[]
 }
 
 export function Companion({ ai }: { ai: AiMode }) {
-  const { state, meta } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [answer, setAnswer] = useState<(Advice & { ai: boolean; counts?: Record<string, string> }) | null>(null);
@@ -55,6 +55,7 @@ export function Companion({ ai }: { ai: AiMode }) {
   if (!meta.ready) return <Loading />;
   const list = candidates(state);
   const mode = meta.live && state.member ? ai : "off";
+  const canSignIn = meta.live && !state.member && ai === "on";
   const talking = turns.length > 0;
 
   async function ask(next: Turn[]) {
@@ -101,7 +102,12 @@ export function Companion({ ai }: { ai: AiMode }) {
           <button className="button" type="submit" aria-disabled={busy}>{busy ? "Thinking it through…" : answer?.question ? "Send" : "Suggest something"}</button>
           {talking && !busy ? <button className="button button-quiet" type="button" onClick={restart}>Start again</button> : null}
         </div>
-        <p className="hint">{HINTS[mode]} {mode === "off" ? null : <Link href="/privacy">How we use your data</Link>}</p>
+        {canSignIn ? (
+          <div className="panel">
+            <p>Sign in and an AI helps you work out what you’d enjoy. Until then, this matches your words to what’s on familr, and what you write stays on this page.</p>
+            <div className="actions"><button className="button button-outline" type="button" onClick={actions.signIn}>Sign in to use the AI</button></div>
+          </div>
+        ) : <p className="hint">{HINTS[mode]} {mode === "off" ? null : <Link href="/privacy">How we use your data</Link>}</p>}
       </form>
       <section aria-live="polite" aria-busy={busy}>
         {talking ? <ul className="said" aria-label="What you’ve said">{turns.filter(({ from }) => from === "member").map((turn, index) => <li key={index}>{turn.text}</li>)}</ul> : null}
