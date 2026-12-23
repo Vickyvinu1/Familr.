@@ -1,0 +1,27 @@
+# Local Supabase, started with `npx supabase start`. The hosted project is set up in its dashboard.
+project_id = "familr"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3108/**"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1s"
+otp_length = 6
+
+[auth.email.template.magic_link]
+subject = "Sign in to familr"
+content_path = "./supabase/templates/sign-in.html"
+
+[auth.email.template.confirmation]
+subject = "Sign in to familr"
+content_path = "./supabase/templates/sign-in.html"

@@ -9,6 +9,7 @@ export function Circles() {
   const { state, actions, meta } = useFamilr();
   if (!meta.ready) return <Loading />;
   const people = connections(state);
+  const circle = state.circleIds ? people.filter((person) => state.circleIds!.includes(person.id)) : people;
   const last = attendedPlans(state).find((plan) => state.reconnections[plan.id]?.mutualIds.length);
 
   if (people.length === 0 || !last) {
@@ -44,7 +45,7 @@ export function Circles() {
       {state.circle === "joined" ? (
         <section className="panel panel-sage">
           <h2>Your circle from {last.title}</h2>
-          <p>You and {new Intl.ListFormat("en-IN").format(people.map((person) => person.name))}.</p>
+          <p>{circle.length ? `You and ${new Intl.ListFormat("en-IN").format(circle.map((person) => person.name))}.` : "Only you so far. The others can still join."}</p>
           <button type="button" className="button button-quiet" onClick={() => actions.run({ type: "answer-circle", join: false }, { success: "You’ve left the circle." })}>Leave the circle</button>
         </section>
       ) : null}

@@ -1,5 +1,6 @@
 import { addDays } from "@/lib/domain/time";
-import type { DemandEntry, Outing, Plan, State } from "@/lib/domain/types";
+import type { Content, Outing, Plan, State } from "@/lib/domain/types";
+import { PEOPLE } from "./people";
 
 export const DEMO_START = "2027-01-07";
 export const DEMO_END = "2027-02-01";
@@ -246,17 +247,20 @@ export const OUTINGS: Outing[] = [
 ];
 
 /** Interest already registered by other fictional members. */
-const OTHERS_DEMAND: Array<DemandEntry & { count: number }> = [
+const OTHERS_DEMAND: Content["requests"] = [
   { interest: "badminton", locality: "hsr", slot: "saturday-morning", count: 5 },
   { interest: "food", locality: "indiranagar", slot: "sunday-morning", count: 4 },
   { interest: "games", locality: "whitefield", slot: "weekday-evening", count: 2 },
 ];
-export { OTHERS_DEMAND };
+
+export const DEMO_CONTENT: Content = { plans: PLANS, outings: OUTINGS, people: PEOPLE, requests: OTHERS_DEMAND, daysAhead: 7 };
 
 export function initialState(): State {
   return {
+    ...DEMO_CONTENT,
     version: 1,
     today: DEMO_START,
+    time: "00:00",
     member: null,
     preferences: { interest: null, locality: null, company: "any", budget: "any" },
     saved: [],
@@ -266,6 +270,7 @@ export function initialState(): State {
     published: [],
     reconnections: {},
     circle: "none",
+    offerEnds: {},
     visits: {},
   };
 }

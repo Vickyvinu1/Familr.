@@ -1,4 +1,3 @@
-import { OUTINGS } from "@/lib/demo/catalogue";
 import { allPlans, byStart, isPast, seatsLeft } from "./selectors";
 import { addDays } from "./time";
 import { INTERESTS, LOCALITIES, type Cost, type Outing, type Plan, type Preferences, type State } from "./types";
@@ -26,16 +25,16 @@ function withinLimits(preferences: Preferences, item: Plan | Outing): boolean {
 export function search(state: State, preferences: Preferences): { plans: Plan[]; outings: Outing[] } {
   const away = (item: Plan | Outing) =>
     preferences.locality && item.locality !== preferences.locality ? 1 : 0;
-  const until = addDays(state.today, 7);
+  const until = addDays(state.today, state.daysAhead);
   const plans =
     preferences.company === "alone"
       ? []
       : allPlans(state)
-          .filter((plan) => !isPast(state, plan) && (plan.hostId === "you" || plan.stages[0].date < until))
+          .filter((plan) => !plan.cancelled && !isPast(state, plan) && (plan.hostId === "you" || plan.stages[0].date < until))
           .filter((plan) => withinLimits(preferences, plan))
           .filter((plan) => preferences.company !== "small" || plan.stages[0].capacity <= SMALL_GROUP)
           .sort((a, b) => away(a) - away(b) || byStart(a, b));
-  const outings = OUTINGS.filter((outing) => withinLimits(preferences, outing)).sort((a, b) => away(a) - away(b));
+  const outings = state.outings.filter((outing) => withinLimits(preferences, outing)).sort((a, b) => away(a) - away(b));
   return { plans, outings };
 }
 

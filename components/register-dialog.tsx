@@ -2,64 +2,153 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Failure, Result } from "@/lib/domain/types";
+import type { LiveStore } from "@/lib/live/store";
 
-type Props = { onRegister: (name: string, adult: boolean) => Result; onClose: () => void };
+type Props = {
+  /** Missing in the demo, which has no accounts */
+  account?: LiveStore["account"];
+  signedIn: boolean;
+  /** Someone is part-way through something, and it continues afterwards */
+  continues: boolean;
+  onRegister: (name: string, adult: boolean) => Promise<Result>;
+  onClose: () => void;
+};
 
-export function RegisterDialog({ onRegister, onClose }: Props) {
+/** Email, then a code, then a first name. The demo starts at the name. */
+export function RegisterDialog({ account, signedIn, continues, onRegister, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [error, setError] = useState<Failure | null>(null);
+  const [email, setEmail] = useState("");
 
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const result = onRegister(String(data.get("name") ?? ""), data.get("adult") === "on");
-    if (!result.ok) {
-      setError(result.error);
-      form.querySelector<HTMLElement>(`[name="${result.error.field}"]`)?.focus();
-    }
-  }
-
+  const close = () => dialog.current?.close();
+  const step = !account || signedIn ? "name" : email ? "code" : "email";
   return (
     <dialog ref={dialog} className="sheet" aria-labelledby="register-title" onClose={onClose}>
-      <form onSubmit={submit} noValidate className="stack">
-        <h2 id="register-title">What should people call you?</h2>
-        <p className="muted">
-          We’ll finish what you started right after this. In this prototype your name stays in this browser.
-        </p>
-        <div className="field">
-          <label htmlFor="register-name">First name</label>
-          <input
-            id="register-name"
-            name="name"
-            autoComplete="given-name"
-            maxLength={40}
-            aria-invalid={error?.field === "name"}
-            aria-describedby={error?.field === "name" ? "register-name-error" : undefined}
-          />
-          {error?.field === "name" ? <p id="register-name-error" className="field-error">{error.message}</p> : null}
-        </div>
-        <div className="field">
-          <label className="check">
-            <input
-              type="checkbox"
-              name="adult"
-              aria-invalid={error?.field === "adult"}
-              aria-describedby={error?.field === "adult" ? "register-adult-error" : undefined}
-            />
-            <span>I’m 18 or older</span>
-          </label>
-          {error?.field === "adult" ? <p id="register-adult-error" className="field-error">{error.message}</p> : null}
-        </div>
-        <div className="actions">
-          <button className="button" type="submit">Continue</button>
-          <button className="button button-quiet" type="button" onClick={() => dialog.current?.close()}>Not now</button>
-        </div>
-      </form>
+      {step === "email" ? <EmailStep account={account!} onSent={setEmail} onCancel={close} continues={continues} /> : null}
+      {step === "code" ? <CodeStep account={account!} email={email} onChangeEmail={() => setEmail("")} /> : null}
+      {step === "name" ? <NameStep live={Boolean(account)} continues={continues} onRegister={onRegister} onCancel={close} /> : null}
     </dialog>
+  );
+}
+
+/** Runs one request at a time and keeps the focus on what went wrong. */
+function useSubmit(action: (data: FormData) => Promise<Failure | null>) {
+  const [error, setError] = useState<Failure | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    setBusy(true);
+    const problem = await action(new FormData(form));
+    setBusy(false);
+    setError(problem);
+    if (problem?.field) form.querySelector<HTMLElement>(`[name="${problem.field}"]`)?.focus();
+  }
+  const field = (name: string) => ({
+    name,
+    id: `register-${name}`,
+    "aria-invalid": error?.field === name,
+    "aria-describedby": error?.field === name ? `register-${name}-error` : undefined,
+  });
+  const errorFor = (name: string) =>
+    error?.field === name ? <p id={`register-${name}-error`} className="field-error">{error.message}</p> : null;
+  return { submit, busy, field, errorFor, error };
+}
+
+type EmailProps = { account: LiveStore["account"]; continues: boolean; onSent: (email: string) => void; onCancel: () => void };
+
+function EmailStep({ account, continues, onSent, onCancel }: EmailProps) {
+  const { submit, busy, field, errorFor } = useSubmit(async (data) => {
+    const email = String(data.get("email") ?? "").trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return { field: "email", message: "Enter an email address, like name@example.com." };
+    const problem = await account.sendCode(email);
+    if (problem) return { field: "email", message: problem };
+    onSent(email);
+    return null;
+  });
+  return (
+    <form onSubmit={submit} noValidate className="stack">
+      <h2 id="register-title">Sign in or join with your email</h2>
+      <p className="muted">There’s no password. {continues ? "We’ll finish what you started right after this. " : ""}Other members never see your email.</p>
+      <div className="field">
+        <label htmlFor="register-email">Email</label>
+        <input {...field("email")} type="email" autoComplete="email" inputMode="email" />
+        {errorFor("email")}
+      </div>
+      <div className="actions">
+        <button className="button" type="submit" aria-disabled={busy}>{busy ? "Sending…" : "Email me"}</button>
+        <button className="button button-quiet" type="button" onClick={onCancel}>Not now</button>
+      </div>
+    </form>
+  );
+}
+
+function CodeStep({ account, email, onChangeEmail }: { account: LiveStore["account"]; email: string; onChangeEmail: () => void }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  const { submit, busy, field, errorFor } = useSubmit(async (data) => {
+    const code = String(data.get("code") ?? "").replace(/\s/g, "");
+    if (!/^\d{6,10}$/.test(code)) return { field: "code", message: "Enter the code from the email, numbers only." };
+    const problem = await account.verifyCode(email, code);
+    return problem ? { field: "code", message: problem } : null;
+  });
+  return (
+    <form onSubmit={submit} noValidate className="stack">
+      <h2 id="register-title" ref={title} tabIndex={-1}>Check your email</h2>
+      <p>We’ve written to {email}. Open the link in that email in this browser, or type its code here if it has one.</p>
+      <div className="field">
+        <label htmlFor="register-code">Code</label>
+        <input {...field("code")} autoComplete="one-time-code" inputMode="numeric" maxLength={12} />
+        {errorFor("code")}
+      </div>
+      <div className="actions">
+        <button className="button" type="submit" aria-disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
+        <button className="button button-quiet" type="button" onClick={onChangeEmail}>Use another email or send again</button>
+      </div>
+    </form>
+  );
+}
+
+type NameProps = { live: boolean; continues: boolean; onRegister: Props["onRegister"]; onCancel: () => void };
+
+function NameStep({ live, continues, onRegister, onCancel }: NameProps) {
+  const title = useRef<HTMLHeadingElement>(null);
+  // The steps before this one have just left the page, and the focus with them
+  useEffect(() => {
+    if (live) title.current?.focus();
+  }, [live]);
+  const { submit, busy, field, errorFor, error } = useSubmit(async (data) => {
+    const result = await onRegister(String(data.get("name") ?? ""), data.get("adult") === "on");
+    return result.ok ? null : result.error;
+  });
+  return (
+    <form onSubmit={submit} noValidate className="stack">
+      <h2 id="register-title" ref={title} tabIndex={-1}>What should people call you?</h2>
+      <p className="muted">
+        {continues ? "We’ll finish what you started right after this. " : ""}
+        {live ? "People you join plans with see your first name. If you host, all members do." : "In this prototype your name stays in this browser."}
+      </p>
+      <div className="field">
+        <label htmlFor="register-name">First name</label>
+        <input {...field("name")} autoComplete="given-name" maxLength={40} />
+        {errorFor("name")}
+      </div>
+      <div className="field">
+        <label className="check">
+          <input {...field("adult")} type="checkbox" />
+          <span>I’m 18 or older</span>
+        </label>
+        {errorFor("adult")}
+      </div>
+      {error && !error.field ? <p className="field-error" role="alert">{error.message}</p> : null}
+      <div className="actions">
+        <button className="button" type="submit" aria-disabled={busy}>Continue</button>
+        <button className="button button-quiet" type="button" onClick={onCancel}>Not now</button>
+      </div>
+    </form>
   );
 }

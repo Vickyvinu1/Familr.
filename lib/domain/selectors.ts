@@ -1,16 +1,12 @@
-import { OUTINGS, PLANS } from "@/lib/demo/catalogue";
-import { PEOPLE } from "@/lib/demo/people";
 import type { Outing, Person, Plan, Stage, State } from "./types";
 
-const PLAN_BY_ID = new Map(PLANS.map((plan) => [plan.id, plan]));
-const OUTING_BY_ID = new Map(OUTINGS.map((outing) => [outing.id, outing]));
-
-export const allPlans = (state: State): Plan[] => [...state.published, ...PLANS];
+export const allPlans = (state: State): Plan[] => [...state.published, ...state.plans];
 
 export const findPlan = (state: State, id: string): Plan | undefined =>
-  PLAN_BY_ID.get(id) ?? state.published.find((plan) => plan.id === id);
+  allPlans(state).find((plan) => plan.id === id);
 
-export const findOuting = (id: string): Outing | undefined => OUTING_BY_ID.get(id);
+export const findOuting = (state: State, id: string): Outing | undefined =>
+  state.outings.find((outing) => outing.id === id);
 
 export function findStage(state: State, stageId: string): { plan: Plan; stage: Stage } | undefined {
   for (const plan of allPlans(state)) {
@@ -27,22 +23,22 @@ export function seatsLeft(state: State, stage: Stage): number {
   return Math.max(0, stage.capacity - taken);
 }
 
-export const stageIsPast = (state: State, stage: Stage) => stage.date < state.today;
+export const stageIsPast = (state: State, stage: Stage) => `${stage.date}T${stage.end}` <= `${state.today}T${state.time}`;
 export const isPast = (state: State, plan: Plan) => plan.stages.every((stage) => stageIsPast(state, stage));
 
 export const attended = (state: State, plan: Plan) =>
   plan.stages.some((stage) => state.stages[stage.id] === "attended");
 
 export const hostName = (state: State, plan: Plan): string =>
-  plan.hostId === "you" ? (state.member?.name ?? "You") : (PEOPLE[plan.hostId]?.name ?? "A member");
+  plan.hostId === "you" ? (state.member?.name ?? "You") : (state.people[plan.hostId]?.name ?? "a member");
 
 /** People met at a plan, host included, each once. */
-export const peopleAt = (plan: Plan): Person[] =>
-  [...new Set([plan.hostId, ...plan.attendeeIds])].flatMap((id) => PEOPLE[id] ?? []);
+export const peopleAt = (state: State, plan: Plan): Person[] =>
+  [...new Set([plan.hostId, ...plan.attendeeIds])].flatMap((id) => state.people[id] ?? []);
 
 export function connections(state: State): Person[] {
   const ids = new Set(Object.values(state.reconnections).flatMap((entry) => entry.mutualIds));
-  return [...ids].flatMap((id) => PEOPLE[id] ?? []);
+  return [...ids].flatMap((id) => state.people[id] ?? []);
 }
 
 const byStart = (a: Plan, b: Plan) =>

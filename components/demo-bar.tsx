@@ -7,10 +7,18 @@ import { useFamilr } from "./familr-provider";
 
 /** Lets whoever is running the demo move time along. It is not part of the product. */
 export function DemoBar() {
-  const { state, actions } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const waiting = Object.keys(state.stages).filter((id) => state.stages[id] === "waitlisted");
   const next = nextWeekday(state.today, 1);
 
+  if (meta.live) {
+    // Set while the database holds made-up places, so nobody goes looking for them
+    return process.env.NEXT_PUBLIC_SAMPLE_PLACES ? (
+      <aside className="demo-bar" aria-label="About this preview">
+        <p>Preview. The places to go alone are made up. Accounts and plans are real.</p>
+      </aside>
+    ) : null;
+  }
   return (
     <aside className="demo-bar" aria-label="Prototype controls">
       <details>

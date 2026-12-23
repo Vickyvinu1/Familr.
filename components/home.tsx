@@ -6,6 +6,7 @@ import { attendedPlans, findOuting, findPlan, isPast, peopleAt, upcomingPlans } 
 import { formatRange, formatShortDate } from "@/lib/domain/time";
 import type { Plan, StageStatus } from "@/lib/domain/types";
 import { exploreHref } from "@/lib/preferences";
+import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { Loading } from "./loading";
 import { OutingPreview, PlanPreview } from "./previews";
@@ -22,18 +23,18 @@ export function Home() {
 
   const upcoming = upcomingPlans(state);
   const past = attendedPlans(state);
-  const toAnswer = past.find((plan) => !state.reconnections[plan.id] && peopleAt(plan).length > 0);
+  const toAnswer = past.find((plan) => !state.reconnections[plan.id] && peopleAt(state, plan).length > 0);
   const known = new Set([...upcoming, ...past].map((plan) => plan.id));
   const found = search(state, state.preferences);
   const plans = found.plans.filter((plan) => !known.has(plan.id)).slice(0, 2);
   const outings = found.outings.slice(0, 3 - plans.length);
   const visits = Object.entries(state.visits).flatMap(([id, dates]) => {
-    const outing = findOuting(id);
+    const outing = findOuting(state, id);
     return outing ? { outing, count: dates.length } : [];
   });
   const saved = state.saved.flatMap((id) => {
     const plan = findPlan(state, id);
-    const item = plan && isPast(state, plan) ? undefined : (plan ?? findOuting(id));
+    const item = plan && isPast(state, plan) ? undefined : (plan ?? findOuting(state, id));
     return item ?? [];
   });
 
@@ -99,11 +100,39 @@ export function Home() {
           </div>
         </section>
       ) : null}
+      {meta.live ? <Account /> : null}
     </div>
   );
 }
 
 const lowerFirst = (text: string) => (/^(Saturday|Sunday)/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+
+function Account() {
+  const { state, actions } = useFamilr();
+  if (!state.account) {
+    return (
+      <section className="account">
+        <h2>Already a member?</h2>
+        <button type="button" className="button button-outline" onClick={actions.signIn}>Sign in</button>
+      </section>
+    );
+  }
+  return (
+    <section className="account">
+      <h2>Your account</h2>
+      <p>Signed in as {state.account.email}</p>
+      <button type="button" className="button button-outline" onClick={actions.signOut}>Sign out</button>
+      <ConfirmButton
+        question="Delete your account, your plans and your connections? This can’t be undone."
+        confirmLabel="Delete everything"
+        keepLabel="Keep my account"
+        onConfirm={actions.deleteAccount}
+      >
+        Delete my account
+      </ConfirmButton>
+    </section>
+  );
+}
 
 function AgendaItem({ plan }: { plan: Plan }) {
   const { state } = useFamilr();
@@ -112,7 +141,7 @@ function AgendaItem({ plan }: { plan: Plan }) {
       <h3><Link href={`/plans/${plan.id}`}>{plan.title}</Link></h3>
       <ul>
         {plan.stages.map((stage) => {
-          const status = STATUS[state.stages[stage.id] ?? "cancelled"];
+          const status = plan.cancelled && state.stages[stage.id] ? "Cancelled by the host" : STATUS[state.stages[stage.id] ?? "cancelled"];
           return status ? (
             <li key={stage.id}>
               {stage.title}, {formatShortDate(stage.date)}, {formatRange(stage.start, stage.end)}

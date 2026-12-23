@@ -24,7 +24,7 @@ export function transition(state: State, command: Command): Result {
     case "set-preferences":
       return done({ ...state, preferences: command.preferences });
     case "toggle-saved": {
-      if (!findPlan(state, command.id) && !findOuting(command.id)) return fail("We couldn’t find that.");
+      if (!findPlan(state, command.id) && !findOuting(state, command.id)) return fail("We couldn’t find that.");
       const saved = state.saved.includes(command.id)
         ? state.saved.filter((id) => id !== command.id)
         : [...state.saved, command.id];
@@ -82,7 +82,7 @@ export function transition(state: State, command: Command): Result {
       if (!plan || !attended(state, plan)) return fail("Only people who took part can answer this.");
       if (state.reconnections[plan.id]) return fail("You’ve already answered for this plan.");
       if (command.type === "skip-reconnect") return done(withReconnection(state, plan.id, [], true));
-      const present = new Set(peopleAt(plan).map((person) => person.id));
+      const present = new Set(peopleAt(state, plan).map((person) => person.id));
       if (command.personIds.length === 0) return fail("Choose someone, or skip.");
       if (command.personIds.some((id) => !present.has(id))) return fail("Choose from people who took part.");
       return done(withReconnection(state, plan.id, mutualChoices(command.personIds), false));
@@ -91,7 +91,7 @@ export function transition(state: State, command: Command): Result {
       if (connections(state).length === 0) return fail("A circle starts with at least one mutual connection.");
       return done({ ...state, circle: command.join ? "joined" : "declined" });
     case "log-visit": {
-      if (!findOuting(command.outingId)) return fail("We couldn’t find that.");
+      if (!findOuting(state, command.outingId)) return fail("We couldn’t find that.");
       const visits = state.visits[command.outingId] ?? [];
       if (visits.includes(state.today)) return done(state);
       return done({ ...state, visits: { ...state.visits, [command.outingId]: [...visits, state.today] } });

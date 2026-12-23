@@ -1,0 +1,208 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Command, PlanDraft, Preferences, Result, State } from "@/lib/domain/types";
+import type { Store } from "@/lib/store/store";
+import { exploreHref, readPreferences } from "@/lib/preferences";
+import { getClient } from "./client";
+import { readRows, toInstant, toState } from "./read";
+
+const KEY = "familr:preferences";
+const NO_PREFERENCES: Preferences = { interest: null, locality: null, company: "any", budget: "any" };
+const TRY_AGAIN = "That didn’t work. Check your connection and try again.";
+
+/** Before the database has answered. Pages show that they are loading. */
+export const emptyState = (): State => ({
+  version: 1, today: "2000-01-01", time: "00:00", account: null, member: null, preferences: NO_PREFERENCES,
+  plans: [], published: [], outings: [], people: {}, requests: [], daysAhead: 28,
+  saved: [], stages: {}, offerEnds: {}, released: {}, demand: [], reconnections: {}, circle: "none", visits: {},
+});
+
+type Outcome = { data?: unknown; error: { code?: string; message: string } | null };
+type Account = {
+  sendCode: (email: string) => Promise<string | null>;
+  verifyCode: (email: string, code: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  deleteAccount: () => Promise<string | null>;
+};
+export type LiveStore = Store & { account: Account; watchSession: () => () => void };
+
+const failed = (message: string): Result => ({ ok: false, error: { message } });
+
+/** The database words its own refusals for people. Anything else is a fault, and stays out of sight. */
+export function readable(error: { code?: string; message: string }): string {
+  if (["P0001", "P0002", "22023"].includes(error.code ?? "")) return error.message;
+  if (error.code === "42501" || error.code === "PGRST301" || error.code === "PGRST303") return "Sign in again to continue.";
+  console.error("Request failed:", error.code ?? "network");
+  return TRY_AGAIN;
+}
+
+const planRow = (draft: PlanDraft) => ({
+  title: draft.title, interest: draft.interest, locality: draft.locality, format: draft.format,
+  stages: draft.stages.map(({ date, start, end, cost, ...stage }) => ({
+    title: stage.title, venue: stage.venue, capacity: stage.capacity,
+    starts_at: toInstant(date, start), ends_at: toInstant(date, end),
+    cost_kind: cost.kind, amount_rupees: cost.kind === "free" ? 0 : cost.amount,
+  })),
+});
+
+/** Sends one command. The database decides whether it is allowed. */
+export async function send(client: SupabaseClient, state: State, command: Command): Promise<Outcome> {
+  const refuse = (message: string): Outcome => ({ error: { code: "P0001", message } });
+  const ignoreRepeats = { ignoreDuplicates: true };
+  const own = async () => (await client.auth.getSession()).data.session?.user.id;
+  switch (command.type) {
+    case "register":
+      return client.rpc("register", { first_name: command.name, adult: command.adult });
+    case "confirm":
+      return client.rpc("confirm_places", { stage_ids: command.stageIds.map(Number) });
+    case "join-waitlist":
+      return client.rpc("join_waitlist", { stage_id: Number(command.stageId) });
+    case "leave-waitlist":
+    case "cancel-place":
+      return client.rpc("leave_stage", { stage_id: Number(command.stageId) });
+    case "publish":
+      return client.rpc("publish_plan", { plan: planRow(command.draft) });
+    case "cancel-plan":
+      return client.rpc("cancel_plan", { plan_id: Number(command.planId) });
+    case "reconnect":
+      if (command.personIds.length === 0) return refuse("Choose someone, or skip.");
+      return client.rpc("answer_reconnection", { plan_id: Number(command.planId), chosen_ids: command.personIds });
+    case "skip-reconnect":
+      return client.rpc("answer_reconnection", { plan_id: Number(command.planId), chosen_ids: [] });
+    case "answer-circle": {
+      const last = [...state.published, ...state.plans]
+        .filter((plan) => state.reconnections[plan.id]?.mutualIds.length)
+        .sort((a, b) => `${b.stages[0].date}${b.stages[0].start}`.localeCompare(`${a.stages[0].date}${a.stages[0].start}`))[0];
+      if (!last) return refuse("A circle starts with at least one mutual connection.");
+      return client.rpc("answer_circle", { plan_id: Number(last.id), joining: command.join });
+    }
+    case "toggle-saved":
+      return state.saved.includes(command.id)
+        ? client.from("saved_items").delete().eq("item_id", command.id)
+        : client.from("saved_items").upsert({ member_id: await own(), item_id: command.id }, ignoreRepeats);
+    case "register-demand":
+      return client.from("demand").upsert({ ...command.entry, member_id: await own() }, ignoreRepeats);
+    case "log-visit":
+      return client.from("visits").upsert({ member_id: await own(), outing_id: command.outingId }, ignoreRepeats);
+    default:
+      return refuse("That only works in the demo.");
+  }
+}
+
+export function createLiveStore(): LiveStore {
+  let state = emptyState();
+  let loading: Promise<void> = Promise.resolve();
+  const listeners = new Set<() => void>();
+  const set = (next: State) => {
+    state = next;
+    listeners.forEach((listener) => listener());
+  };
+
+  function readSaved(): Preferences {
+    try {
+      const saved = localStorage.getItem(KEY);
+      return (saved && readPreferences(new URLSearchParams(saved))) || NO_PREFERENCES;
+    } catch {
+      return NO_PREFERENCES;
+    }
+  }
+  /** One at a time, so an older answer can’t replace a newer one. */
+  function load(): Promise<void> {
+    const next = loading.catch(() => {}).then(async () => {
+      const rows = await readRows(await getClient());
+      set(toState(rows, readSaved(), Date.now()));
+    });
+    loading = next;
+    return next;
+  }
+
+  async function dispatchLive(command: Command): Promise<Result> {
+    try {
+      const { error } = await send(await getClient(), state, command);
+      if (error) {
+        // A refusal usually means this page is out of date
+        await load().catch(() => {});
+        return failed(readable(error));
+      }
+      await load();
+      return { ok: true, state };
+    } catch {
+      return failed(TRY_AGAIN);
+    }
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    load,
+    dispatch(command) {
+      if (command.type !== "set-preferences") return dispatchLive(command);
+      try {
+        localStorage.setItem(KEY, exploreHref(command.preferences).split("?")[1] ?? "");
+      } catch {
+        // Kept in memory for this visit instead
+      }
+      set({ ...state, preferences: command.preferences });
+      return { ok: true, state };
+    },
+    watchSession() {
+      let stopped = false;
+      let stop = () => {};
+      void getClient().then((client) => {
+        if (stopped) return;
+        const { data } = client.auth.onAuthStateChange((event) => {
+          // Supabase holds a lock while it calls this, so the work has to wait
+          if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(() => void load().catch(() => {}), 0);
+        });
+        stop = () => data.subscription.unsubscribe();
+      });
+      return () => {
+        stopped = true;
+        stop();
+      };
+    },
+    account: {
+      async sendCode(email) {
+        try {
+          const client = await getClient();
+          const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/home` } });
+          if (!error) return null;
+          return error.status === 429
+            ? "Too many emails were sent just now. Wait a minute, then try again."
+            : "We couldn’t send an email there. Check the address and try again.";
+        } catch {
+          return TRY_AGAIN;
+        }
+      },
+      async verifyCode(email, code) {
+        try {
+          const client = await getClient();
+          const { error } = await client.auth.verifyOtp({ email, token: code, type: "email" });
+          if (error) return "That code didn’t work. Check it, or ask for a new one.";
+          await load();
+          return null;
+        } catch {
+          return TRY_AGAIN;
+        }
+      },
+      async signOut() {
+        await (await getClient()).auth.signOut({ scope: "local" });
+        await load();
+      },
+      async deleteAccount() {
+        try {
+          const client = await getClient();
+          const { error } = await client.rpc("delete_account");
+          if (error) return readable(error);
+          await client.auth.signOut({ scope: "local" });
+          await load();
+          return null;
+        } catch {
+          return TRY_AGAIN;
+        }
+      },
+    },
+  };
+}

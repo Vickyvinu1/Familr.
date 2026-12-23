@@ -4,15 +4,20 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatRupees } from "@/lib/domain/fit";
 import { seatsLeft, stageIsPast } from "@/lib/domain/selectors";
-import { formatRange, formatShortDate } from "@/lib/domain/time";
+import { formatRange, formatShortDate, formatTime } from "@/lib/domain/time";
+import { toLocal } from "@/lib/live/read";
 import type { Plan, Stage } from "@/lib/domain/types";
 import { ConfirmButton } from "./confirm-button";
 import { useFamilr } from "./familr-provider";
 import { costText, placesText } from "./previews";
 
+const formatMoment = (instant: string) => {
+  const { date, time } = toLocal(instant);
+  return `${formatTime(time)} on ${formatShortDate(date)}`;
+};
 const joinWords = (words: string[]) => new Intl.ListFormat("en-IN").format(words);
 
-function paymentText(stages: Stage[]): string {
+function paymentText(stages: Stage[], live: boolean): string {
   const shares = stages.flatMap(({ cost }) => (cost.kind === "share" ? cost.amount : []));
   const venue = stages.flatMap(({ cost }) => (cost.kind === "venue" ? cost.amount : []));
   const sum = (amounts: number[]) => formatRupees(amounts.reduce((total, amount) => total + amount, 0));
@@ -22,11 +27,11 @@ function paymentText(stages: Stage[]): string {
   ].filter(Boolean);
   if (parts.length === 0) return "There’s nothing to pay.";
   const text = parts.join(", and ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}. This prototype never takes a payment.`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}. ${live ? "Nothing is charged here." : "This prototype never takes a payment."}`;
 }
 
 export function StageChoices({ plan }: { plan: Plan }) {
-  const { state, actions } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const [chosen, setChosen] = useState<string[]>([]);
   const open = plan.stages.filter(
     (stage) => !stageIsPast(state, stage) && !["confirmed", "waitlisted", "offered"].includes(state.stages[stage.id] ?? "") && seatsLeft(state, stage) > 0,
@@ -57,7 +62,7 @@ export function StageChoices({ plan }: { plan: Plan }) {
       </ul>
       {open.length ? (
         <div className="join">
-          {picked.length ? <p>{paymentText(picked)}</p> : <p>Choose the part you’d like.</p>}
+          {picked.length ? <p>{paymentText(picked, meta.live)}</p> : <p>Choose the part you’d like.</p>}
           <button
             type="button"
             className="button"
@@ -93,7 +98,8 @@ function StageRow({ stage, plan, children }: { stage: Stage; plan: Plan; childre
 }
 
 function StageStatus({ stage, plan }: { stage: Stage; plan: Plan }) {
-  const { state, actions } = useFamilr();
+  const { state, actions, meta } = useFamilr();
+  const offerEnds = state.offerEnds[stage.id];
   const name = stage.title.toLowerCase();
   if (stageIsPast(state, stage)) return <p>{state.stages[stage.id] === "attended" ? "You went." : "This part is over."}</p>;
   switch (state.stages[stage.id]) {
@@ -125,8 +131,8 @@ function StageStatus({ stage, plan }: { stage: Stage; plan: Plan }) {
     case "offered":
       return (
         <>
-          <p className="status status-offer">A place has opened. It’s yours if you confirm.</p>
-          <p>{paymentText([stage])}</p>
+          <p className="status status-offer">A place has opened. It’s yours if you confirm{offerEnds ? ` by ${formatMoment(offerEnds)}` : ""}.</p>
+          <p>{paymentText([stage], meta.live)}</p>
           <div className="actions">
             <button type="button" className="button" onClick={() => actions.run({ type: "confirm", stageIds: [stage.id] }, { success: `You’re confirmed for ${name}.` })}>
               Confirm my place
