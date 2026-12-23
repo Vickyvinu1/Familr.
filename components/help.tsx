@@ -43,7 +43,15 @@ export const HELP: Record<AskedKind, Words> = {
   },
 };
 
-function Sent({ mode, what }: { mode: AiMode; what: string }) {
+function Sent({ mode, what, onSignIn }: { mode: AiMode; what: string; onSignIn?: () => void }) {
+  if (onSignIn) {
+    return (
+      <div className="panel">
+        <p>Sign in and an AI helps with this. Until then it uses rules, and stays on this page.</p>
+        <div className="actions"><button className="button button-outline" type="button" onClick={onSignIn}>Sign in to use the AI</button></div>
+      </div>
+    );
+  }
   if (mode === "off") return <p className="hint">This uses rules, not AI, and stays on this page.</p>;
   return <p className="hint">This sends {what} to OpenAI, without anyone’s name. familr doesn’t keep it. Leave out anything private. <Link href="/privacy">How we use your data</Link></p>;
 }
@@ -93,7 +101,7 @@ async function aiAnswer(state: State, kind: AskedKind, date: string, words: stri
 }
 
 export function HelpForm({ kind, ai, words: first = "", onBack }: { kind: AskedKind; ai: AiMode; words?: string; onBack: () => void }) {
-  const { state, meta } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const [words, setWords] = useState(first);
   const [date, setDate] = useState(() => dayIn(first, state.today) ?? (weekdayOf(state.today) === 6 ? state.today : nextWeekday(state.today, 6)));
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -129,7 +137,7 @@ export function HelpForm({ kind, ai, words: first = "", onBack }: { kind: AskedK
           <button className="button" type="submit" aria-disabled={busy}>{busy ? "Thinking it through…" : text.button}</button>
           {busy ? null : <button className="button button-quiet" type="button" onClick={onBack}>Ask something else</button>}
         </div>
-        <Sent mode={mode} what={text.sent} />
+        <Sent mode={mode} what={text.sent} onSignIn={meta.live && !state.member && ai === "on" ? actions.signIn : undefined} />
       </form>
       <div className="help-answer" aria-live="polite" aria-busy={busy}>
         {answer && !busy ? (
