@@ -1,0 +1,223 @@
+import { DEMO_END } from "@/lib/demo/catalogue";
+import { mutualChoices } from "@/lib/demo/people";
+import { attended, connections, findOuting, findPlan, findStage, peopleAt, seatsLeft, stageIsPast } from "./selectors";
+import { addDays, nextWeekday } from "./time";
+import type { Command, Plan, PlanDraft, Result, Stage, StageStatus, State } from "./types";
+
+const fail = (message: string, field?: string): Result => ({ ok: false, error: { message, field } });
+const done = (state: State): Result => ({ ok: true, state });
+
+const GUEST_COMMANDS = new Set<Command["type"]>(["register", "set-preferences", "demo-advance", "demo-release-place"]);
+
+/** The one place where state changes. A failed command leaves the state untouched. */
+export function transition(state: State, command: Command): Result {
+  if (!state.member && !GUEST_COMMANDS.has(command.type)) {
+    return fail("Add your first name to continue.");
+  }
+  switch (command.type) {
+    case "register": {
+      const name = command.name.trim();
+      if (!name || name.length > 40) return fail("Enter a first name of up to 40 characters.", "name");
+      if (!command.adult) return fail("familr is for people aged 18 and over.", "adult");
+      return done({ ...state, member: { name } });
+    }
+    case "set-preferences":
+      return done({ ...state, preferences: command.preferences });
+    case "toggle-saved": {
+      if (!findPlan(state, command.id) && !findOuting(command.id)) return fail("We couldn’t find that.");
+      const saved = state.saved.includes(command.id)
+        ? state.saved.filter((id) => id !== command.id)
+        : [...state.saved, command.id];
+      return done({ ...state, saved });
+    }
+    case "join-waitlist": {
+      const found = openStage(state, command.stageId);
+      if ("ok" in found) return found;
+      if (state.stages[command.stageId] === "waitlisted") return done(state);
+      if (isHeld(state.stages[command.stageId])) return fail("You already have a place.");
+      if (seatsLeft(state, found.stage) > 0) return fail("There are still places left, so you can join now.");
+      return done(withStage(state, command.stageId, "waitlisted"));
+    }
+    case "leave-waitlist": {
+      const status = state.stages[command.stageId];
+      if (!isWaiting(status)) return done(state);
+      const next = withStage(state, command.stageId, undefined);
+      if (status === "waitlisted") return done(next);
+      // A declined offer goes to the next person waiting, so the place is taken again.
+      const released = (state.released[command.stageId] ?? 1) - 1;
+      return done({ ...next, released: { ...state.released, [command.stageId]: released } });
+    }
+    case "confirm":
+      return confirm(state, command.stageIds);
+    case "cancel-place": {
+      const found = openStage(state, command.stageId);
+      if ("ok" in found) return found;
+      if (state.stages[command.stageId] !== "confirmed") return fail("You don’t have a place to cancel.");
+      return done(withStage(state, command.stageId, "cancelled"));
+    }
+    case "register-demand": {
+      const { interest, locality, slot } = command.entry;
+      const exists = state.demand.some(
+        (entry) => entry.interest === interest && entry.locality === locality && entry.slot === slot,
+      );
+      return done(exists ? state : { ...state, demand: [...state.demand, command.entry] });
+    }
+    case "publish":
+      return publish(state, command.draft);
+    case "cancel-plan": {
+      const plan = state.published.find((candidate) => candidate.id === command.planId);
+      if (!plan) return fail("You can only cancel your own plans.");
+      if (plan.stages.some((stage) => stageIsPast(state, stage))) return fail("This plan has already started.");
+      const own = new Set(plan.stages.map((stage) => stage.id));
+      return done({
+        ...state,
+        published: state.published.filter((candidate) => candidate !== plan),
+        saved: state.saved.filter((id) => id !== plan.id),
+        stages: Object.fromEntries(Object.entries(state.stages).filter(([id]) => !own.has(id))),
+      });
+    }
+    case "reconnect":
+    case "skip-reconnect": {
+      const plan = findPlan(state, command.planId);
+      if (!plan || !attended(state, plan)) return fail("Only people who took part can answer this.");
+      if (state.reconnections[plan.id]) return fail("You’ve already answered for this plan.");
+      if (command.type === "skip-reconnect") return done(withReconnection(state, plan.id, [], true));
+      const present = new Set(peopleAt(plan).map((person) => person.id));
+      if (command.personIds.length === 0) return fail("Choose someone, or skip.");
+      if (command.personIds.some((id) => !present.has(id))) return fail("Choose from people who took part.");
+      return done(withReconnection(state, plan.id, mutualChoices(command.personIds), false));
+    }
+    case "answer-circle":
+      if (connections(state).length === 0) return fail("A circle starts with at least one mutual connection.");
+      return done({ ...state, circle: command.join ? "joined" : "declined" });
+    case "log-visit": {
+      if (!findOuting(command.outingId)) return fail("We couldn’t find that.");
+      const visits = state.visits[command.outingId] ?? [];
+      if (visits.includes(state.today)) return done(state);
+      return done({ ...state, visits: { ...state.visits, [command.outingId]: [...visits, state.today] } });
+    }
+    case "demo-release-place": {
+      if (state.stages[command.stageId] !== "waitlisted") return fail("Join a waitlist first.");
+      const released = (state.released[command.stageId] ?? 0) + 1;
+      return done({
+        ...withStage(state, command.stageId, "offered"),
+        released: { ...state.released, [command.stageId]: released },
+      });
+    }
+    case "demo-advance":
+      return advance(state);
+  }
+}
+
+const isHeld = (status?: StageStatus) => status === "confirmed" || status === "attended";
+const isWaiting = (status?: StageStatus) => status === "waitlisted" || status === "offered";
+
+function openStage(state: State, stageId: string): { stage: Stage } | Extract<Result, { ok: false }> {
+  const found = findStage(state, stageId);
+  if (!found) return { ok: false, error: { message: "We couldn’t find that plan." } };
+  if (stageIsPast(state, found.stage)) return { ok: false, error: { message: "This one is over." } };
+  return { stage: found.stage };
+}
+
+function withStage(state: State, stageId: string, status: StageStatus | undefined): State {
+  const { [stageId]: _previous, ...rest } = state.stages;
+  return { ...state, stages: status ? { ...rest, [stageId]: status } : rest };
+}
+
+const withReconnection = (state: State, planId: string, mutualIds: string[], skipped: boolean): State => ({
+  ...state,
+  reconnections: { ...state.reconnections, [planId]: { mutualIds, skipped } },
+});
+
+function confirm(state: State, stageIds: string[]): Result {
+  if (stageIds.length === 0) return fail("Choose at least one part to join.");
+  let next = state;
+  for (const id of stageIds) {
+    if (isHeld(state.stages[id])) continue;
+    const found = openStage(state, id);
+    if ("ok" in found) return found;
+    if (seatsLeft(state, found.stage) === 0) {
+      return fail(`${found.stage.title} is full, so nothing was booked. You can join its waitlist.`);
+    }
+    next = withStage(next, id, "confirmed");
+  }
+  return done(next);
+}
+
+function advance(state: State): Result {
+  if (state.today >= DEMO_END) return fail("This is the end of the demo. Start over to try another path.");
+  const next = { ...state, today: nextWeekday(state.today, 1) };
+  const stages: State["stages"] = {};
+  for (const [id, status] of Object.entries(state.stages)) {
+    const found = findStage(state, id);
+    if (!found || !stageIsPast(next, found.stage) || status === "attended") stages[id] = status;
+    else if (status === "confirmed") stages[id] = "attended";
+  }
+  return done({ ...next, stages });
+}
+
+function draftProblem(state: State, draft: PlanDraft): Result | null {
+  if (!draft.title.trim() || draft.title.length > 80) return fail("Give the plan a title of up to 80 characters.", "title");
+  for (const [index, stage] of draft.stages.entries()) {
+    const at = (name: string) => `stages.${index}.${name}`;
+    if (!stage.title.trim()) return fail("Name this part.", at("title"));
+    if (!stage.date) return fail("Choose a date.", at("date"));
+    if (stage.date < state.today) return fail("Choose today or a later date.", at("date"));
+    if (stage.date > addDays(state.today, 28)) return fail("Choose a date in the next four weeks.", at("date"));
+    if (!stage.start) return fail("Add a start time.", at("start"));
+    if (!stage.end || stage.end <= stage.start) return fail("Choose an end time after the start.", at("end"));
+    const previous = draft.stages[index - 1];
+    if (previous && `${stage.date}${stage.start}` < `${previous.date}${previous.end}`) {
+      return fail("Start this after the first part ends.", at("start"));
+    }
+    if (!stage.venue.trim()) return fail("Say where to meet.", at("venue"));
+    if (!Number.isInteger(stage.capacity) || stage.capacity < 2 || stage.capacity > 20) {
+      return fail("Choose between 2 and 20 people, including you.", at("capacity"));
+    }
+    if (stage.cost.kind !== "free") {
+      const { amount } = stage.cost;
+      if (!Number.isInteger(amount) || amount < 1 || amount > 2000) {
+        return fail("Enter a whole amount from ₹1 to ₹2,000.", at("cost"));
+      }
+    }
+  }
+  return null;
+}
+
+function publish(state: State, draft: PlanDraft): Result {
+  const problem = draftProblem(state, draft);
+  if (problem) return problem;
+  const first = draft.stages[0];
+  const title = draft.title.trim();
+  const duplicate = state.published.some(
+    (plan) => plan.title === title && plan.stages[0].date === first.date && plan.stages[0].start === first.start,
+  );
+  if (duplicate) return fail("You’ve already published this plan.");
+
+  const used = state.published.map((plan) => Number(plan.id.split("-")[1]));
+  const id = `yours-${Math.max(0, ...used) + 1}`;
+  const [head, ...rest] = draft.stages.map((stage, index): Stage => ({
+    ...stage,
+    id: `${id}-part-${index + 1}`,
+    title: stage.title.trim(),
+    venue: stage.venue.trim(),
+    taken: 0,
+  }));
+  const plan: Plan = {
+    id,
+    title,
+    summary: "You’re hosting this one.",
+    interest: draft.interest,
+    locality: draft.locality,
+    format: draft.format,
+    hostId: "you",
+    goodFor: "Anyone who’d enjoy it",
+    bring: "Agree the details with your group.",
+    cancellation: "Cancel any time before it starts so someone else can have the place.",
+    attendeeIds: [],
+    stages: [head!, ...rest],
+  };
+  const stages = { ...state.stages };
+  for (const stage of plan.stages) stages[stage.id] = "confirmed";
+  return done({ ...state, published: [...state.published, plan], stages });
+}
