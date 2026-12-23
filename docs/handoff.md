@@ -33,7 +33,7 @@ The chosen name and archway artwork supersede early naming and design exploratio
 | Paid experiences stay closed in the live version | Claude, open to change | Real money needs an answer on payments, refunds and commission. Creators can apply. The switch is `private.switches`. |
 | Real places with a source and a date on each | Claude, open to change | Nobody should go looking for somewhere made up. Facts come from public pages, and nobody has visited for familr. |
 | The companion suggests from a list and decides nothing | Claude, open to change | Keeps to “explain fit and trade-offs”. It can only point to plans, places and communities that exist. Without a key it matches words, and says so. |
-| Send sign-in emails from a TruLight address | Vinayak | The built-in sender allows a few emails an hour and has no code. Waiting for the address and its host. |
+| Send sign-in emails from a TruLight address | Vinayak | The built-in sender allows a few emails an hour and has no code. Done on 23 December 2026 through Resend, from a subdomain, described below. |
 
 ### Assumptions until Vinayak confirms them
 
@@ -52,7 +52,9 @@ The demo’s copy is `RULES` in `lib/domain/social-types.ts`. The live copy is i
 
 **AI limits:** for explanations it sees only a demo plan’s details and fixed choices, never a name or typed text. Answers with a number that isn’t in those details are thrown away. If it fails, the rule-based notes stay. It cannot join, publish, pay or message. The companion sends what the member typed and the list of what’s on familr, without a name, and familr doesn’t store it.
 
-**Not verified:** a live AI answer (no key was available), and a full sign-in on the hosted site. On 23 December an emailed link was requested on a computer and opened on a phone, which can’t sign in the computer. The built-in sender then hit its hourly limit. Sign-in and the whole journey were tested against the real auth and data servers on a local machine, and the hosted database matches that one. AI explanations are off in the live version. No newcomer has tried either version.
+**Verified on the hosted site:** on 23 December 2026 a returning member asked for a code, typed it in, got in and set up a profile. Sign-in and the whole journey were also tested against the real auth and data servers on a local machine, and the hosted database matches that one.
+
+**Not verified:** a first-time sign-up through the new sender, which uses the Confirm signup template, and a live AI answer (no key was available). AI explanations are off in the live version. No newcomer has tried either version.
 
 **Hosted sign-in setup (23 December 2026):** sign-in emails go through Resend from `no-reply@familr.trulight.ae`, with a code and a link. A subdomain keeps them apart from TruLight’s own email, which stays on Microsoft 365. The domain’s records are at Hostinger, and the Resend key is only in Supabase. The live project has `NEXT_PUBLIC_SIGN_IN_CODE=1`, and both Supabase templates (Magic Link and Confirm signup) use `supabase/templates/sign-in.html`. Supabase allows 30 of these emails an hour, and Resend’s free plan 100 a day. The site’s address must stay listed under Authentication, URL Configuration. For another Supabase project, repeat this setup first: its built-in sender only writes to organisation members, a few times an hour, with a link and no code.
 
