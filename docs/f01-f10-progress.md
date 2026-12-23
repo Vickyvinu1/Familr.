@@ -17,7 +17,7 @@ Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`,
 | F07 Plan details | Yes | Yes | Not verified | Ask hosts of older plans to fill gaps |
 | F08 Sign-in and joining | Yes | Yes | **Email delivery not verified** | Exercise with authorised staging accounts |
 | F09 Measuring | Yes, switched off | Yes | Inactive | Approve retention and consent wording, then switch on |
-| F10 Food | Yes | Yes | Not verified | Record cuisine and diet for the real places |
+| F10 Food | Yes | Yes | Not verified | Record diets, and the missing cuisines, for the real places |
 
 ## Evidence by ticket
 
@@ -66,7 +66,7 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 ## Release steps, when authorised
 
 1. Back up the database. Run `supabase/reports/inventory.sql`, which only reads.
-2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The app online today works on the new database. The new app doesn’t work on the old one.
+2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The version this work started from, `d911623`, works on the new database. Confirm that’s the one online, or repeat the live tests with the one that is. The new app reads columns the old one doesn’t have, so it can’t go first.
 3. Deploy to staging. Check sign-up, redirects, permissions and a real email with authorised accounts.
 4. Deploy the app. Leave measuring off.
 5. Decide on made-up plans. To close them: `update private.switches set is_on = false where name = 'demo_plans_open';`
@@ -77,7 +77,7 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 
 - **Blocks public rollout:** the live version is public and shows made-up people and plans without a label. Vinayak chose to leave them. The switch hides plans only. Communities, posts and buddies need `remove.sql`.
 - **Blocks public rollout:** hosted email delivery is unverified.
-- Real places have no recorded cuisine or diet, so a strict diet on the live version finds only places to check first.
+- Real places have a recorded cuisine only for three, and no recorded diet, so a strict diet on the live version finds only places to check first.
 - Hours come from listed sources and nobody has called the venues.
 - Not tested: a real phone, a person using a screen reader, or many people at once.
 - Measuring is inactive, so there is no baseline and no growth target.
