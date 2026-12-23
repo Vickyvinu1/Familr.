@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { GeminiMode } from "@/lib/ai/gemini";
+import type { AiMode } from "@/lib/ai/openai";
 import { advise, candidates, needsHelp, type Advice, type Direction, type Turn } from "@/lib/domain/companion";
 import { lookAround } from "@/lib/domain/nearby";
 import { AREA_CENTRES, FIRST_AREA } from "@/lib/domain/places";
@@ -20,10 +20,9 @@ const IDEAS: Array<[string, SceneName]> = [
   ["Food that tastes like home, not expensive", "thali"], ["I need help finding my way around", "old-street"],
 ];
 
-const HINTS: Record<GeminiMode, string> = {
+const HINTS: Record<AiMode, string> = {
   off: "This matches your words to what’s on familr. It isn’t AI, and what you write stays on this page.",
-  test: "What you write goes to Google’s Gemini, without your name. familr doesn’t keep it. While we’re testing, people at Google may read it, so use made-up details.",
-  on: "What you write goes to Google’s Gemini, without your name. familr doesn’t keep it. Leave out anything private.",
+  on: "What you write goes to OpenAI, without your name. familr doesn’t keep it. Leave out anything private.",
 };
 
 /** Looked up on the device, so the AI never learns what’s on the map, and nobody is sent to an empty one */
@@ -40,7 +39,7 @@ async function onMap(directions: Direction[]): Promise<{ directions: Direction[]
   return { directions: real, counts };
 }
 
-export function Companion({ ai }: { ai: GeminiMode }) {
+export function Companion({ ai }: { ai: AiMode }) {
   const { state, meta } = useFamilr();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);

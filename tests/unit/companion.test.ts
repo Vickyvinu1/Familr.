@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createCompanion, hideContacts, parseCompanionRequest, type CompanionRequest } from "@/lib/ai/companion";
-import { createAsk, geminiMode, type Ask } from "@/lib/ai/gemini";
+import { aiMode, createAsk, type Ask } from "@/lib/ai/openai";
 import { initialState } from "@/lib/demo/catalogue";
 import { HELP_FIRST, advise, needsHelp } from "@/lib/domain/companion";
 import { canRemember } from "@/lib/domain/tastes";
@@ -36,22 +36,22 @@ describe("the assistant’s answer", () => {
     expect((await answer(said({ directions: [direction, own] })))?.directions).toEqual([own]);
     expect(await answer(said({ directions: [direction] }))).toBeNull();
   });
-  it("gives nothing it can’t read, and nothing when Gemini fails", async () => {
+  it("gives nothing it can’t read, and nothing when OpenAI fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await answer("not json")).toBeNull();
     expect(await answer(null)).toBeNull();
-    expect(await createCompanion(async () => { throw new Error("Gemini answered 429"); })(request())).toBeNull();
+    expect(await createCompanion(async () => { throw new Error("OpenAI answered 429"); })(request())).toBeNull();
   });
 });
 
 describe("someone in danger", () => {
-  it.each(["I want to die", "I keep thinking about hurting myself", "my husband hits me", "someone is following me", "I don’t want to be here anymore"])("gets a person’s number and Gemini hears nothing: %s", async (text) => {
+  it.each(["I want to die", "I keep thinking about hurting myself", "my husband hits me", "someone is following me", "I don’t want to be here anymore"])("gets a person’s number and OpenAI hears nothing: %s", async (text) => {
     const ask = vi.fn<Ask>();
     expect(await createCompanion(ask)(request({ turns: [{ from: "member", text }] }))).toMatchObject({ reply: HELP_FIRST, directions: [] });
     expect(ask).not.toHaveBeenCalled();
     expect(advise(initialState(), text)).toMatchObject({ reply: HELP_FIRST, directions: [] });
   });
-  it("gets only the helplines when Gemini notices it first", async () => {
+  it("gets only the helplines when the model notices it first", async () => {
     expect(await answer(said({ reply: "Please call 14416." }))).toEqual({ reply: HELP_FIRST, question: null, directions: [], taste: null });
   });
   it.each(["I’m dying to try a good dosa", "A walk that won’t kill my knees", "Somewhere to hit a shuttle about"])("doesn’t alarm over everyday words: %s", (text) => expect(needsHelp(text)).toBe(false));
@@ -87,24 +87,25 @@ describe("what is sent", () => {
     for (const turns of [[], [me, it], [it], [me, me, me], [{ ...me, text: "x".repeat(501) }], Array(9).fill(me)]) expect(parseCompanionRequest({ ...request(), turns })).toBeNull();
     expect(parseCompanionRequest({ ...request(), tastes: Array(13).fill("Demo") })).toBeNull();
   });
-  it("puts the key in a header, and reads only a finished answer", async () => {
-    const reply = (finishReason: string) => new Response(JSON.stringify({ candidates: [{ finishReason, content: { parts: [{ text: "hidden", thought: true }, { text: "{}" }] } }] }));
-    const send = vi.fn<typeof fetch>(async () => reply("STOP"));
-    const input = { system: "s", turns: [{ role: "user" as const, text: "t" }], schema: {} };
+  it("puts the key in a header, keeps nothing at OpenAI, and reads only a finished answer", async () => {
+    const reply = (status: string, type = "output_text") => new Response(JSON.stringify({ status, output: [{ type: "reasoning", summary: [] }, { type: "message", content: [{ type, text: "{}", refusal: "No" }] }] }));
+    const send = vi.fn<typeof fetch>(async () => reply("completed"));
+    const input = { system: "s", turns: [{ role: "user" as const, text: "t" }, { role: "model" as const, text: "u" }], schema: {} };
     expect(await createAsk("test-only", send)(input)).toBe("{}");
-    expect(String(send.mock.calls[0]![0])).not.toContain("test-only");
-    expect(await createAsk("test-only", async () => reply("SAFETY"))(input)).toBeNull();
-    await expect(createAsk("test-only", async () => new Response("", { status: 402 }))(input)).rejects.toThrow("402");
+    const [url, sent] = send.mock.calls[0]!;
+    expect(`${url}${sent!.body}`).not.toContain("test-only");
+    expect(JSON.parse(String(sent!.body))).toMatchObject({ store: false, input: [{ role: "user" }, { role: "assistant" }] });
+    expect(await createAsk("test-only", async () => reply("incomplete"))(input)).toBeNull();
+    expect(await createAsk("test-only", async () => reply("completed", "refusal"))(input)).toBeNull();
+    await expect(createAsk("test-only", async () => new Response("", { status: 429 }))(input)).rejects.toThrow("429");
   });
-  it("tries again when Gemini is busy, then tries another model", async () => {
-    const input = { system: "s", turns: [{ role: "user" as const, text: "t" }], schema: {} };
-    const send = vi.fn<typeof fetch>(async (url) => (String(url).includes("3.1") ? new Response(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }] })) : new Response("", { status: 503 })));
-    expect(await createAsk("test-only", send, 0)(input)).toBe("{}");
+  it("tries three times when OpenAI is busy", async () => {
+    const send = vi.fn<typeof fetch>(async () => new Response("", { status: 503 }));
+    await expect(createAsk("test-only", send, 0)({ system: "s", turns: [], schema: {} })).rejects.toThrow("503");
     expect(send).toHaveBeenCalledTimes(3);
   });
-  it("needs both a key and a choice of account", () => {
-    expect(geminiMode({ GEMINI_API_KEY: "test-only" })).toBe("off");
-    expect(geminiMode({ GEMINI_MODE: "on" })).toBe("off");
-    expect(geminiMode({ GEMINI_API_KEY: "test-only", GEMINI_MODE: "test" })).toBe("test");
+  it("is off without a key", () => {
+    expect(aiMode({ OpenAI: " " })).toBe("off");
+    expect(aiMode({ OpenAI: "test-only" })).toBe("on");
   });
 });

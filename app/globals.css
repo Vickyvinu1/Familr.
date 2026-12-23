@@ -432,6 +432,7 @@ progress { width: 100%; max-width: 20rem; height: 0.75rem; accent-color: var(--p
 .near-row .muted { font-weight: 400; font-size: 0.9375rem; }
 .near-row:hover > span:first-child { text-decoration: underline; }
 .near-open { display: grid; gap: 0.75rem; padding: 0.25rem 0.25rem 1.25rem; }
+.near .more-choices, .near-list .more-choices { width: 100%; }
 .near-types { width: 14rem; max-width: 100%; }
 .map-pin { width: 1.25rem; height: 1.5rem; cursor: pointer; }
 .map-pin::before { content: ""; display: block; width: 1.25rem; height: 1.25rem; border: 2px solid var(--surface); border-radius: 50% 50% 50% 0; background: var(--terracotta); rotate: -45deg; }

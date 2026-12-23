@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { geminiMode } from "@/lib/ai/gemini";
+import { aiMode } from "@/lib/ai/openai";
 
 export const metadata: Metadata = { title: "Privacy" };
 export const dynamic = "force-dynamic";
 
 export default function Page() {
-  const mode = geminiMode();
   const contact = process.env.CONTACT_EMAIL;
   return (
     <article className="page narrow words">
@@ -25,7 +24,7 @@ export default function Page() {
       </section>
       <section>
         <h2>What stays in your browser</h2>
-        <p>Your search choices and what you eat stay on your device. So does your sign-in. When you look for places on the map, your browser searches a list it has already downloaded, so your words go to nobody.</p>
+        <p>Your search choices and what you eat stay on your device. So does your sign-in. When you look for places on the map, your browser searches a list it has already downloaded, so your words go to nobody. If you ask or invite someone, what you send is a message to them.</p>
       </section>
       <section>
         <h2>Your location</h2>
@@ -39,11 +38,11 @@ export default function Page() {
         <h2>Who else handles it</h2>
         <p>Supabase stores the data in Mumbai, Vercel runs the site and Resend sends sign-in emails. Where a page offers suggestions from AI, it says so and tells you what is sent before you send it.</p>
       </section>
-      {mode === "off" ? null : (
+      {aiMode() === "off" ? null : (
         <section>
           <h2>Suggestions from AI</h2>
-          <p>“Talk it through” sends what you write, the open plans, outings and communities on familr, and the notes about your taste that you agreed to keep, to Google’s Gemini. It doesn’t send your name, email, location, saved places, recommendations, food choices or connections. familr doesn’t keep the conversation. It only keeps a note if you say yes, and you can remove each one on that page.</p>
-          {mode === "test" ? <p>This is a test version. Google may use what is sent to improve its products, and people there may read it, so use made-up details.</p> : null}
+          <p>“Talk it through” sends what you write, the open plans, outings and communities on familr, and the notes about your taste that you agreed to keep, to OpenAI. It doesn’t send your name, email, location, saved places, recommendations, food choices or connections. familr doesn’t keep the conversation. It only keeps a note if you say yes, and you can remove each one on that page.</p>
+          <p>OpenAI doesn’t use it to train its models. It can keep a copy for up to 30 days to check for misuse, or longer if the law requires it. <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">How OpenAI handles it</a></p>
         </section>
       )}
       {contact ? <section><h2>Questions</h2><p>Write to <a href={`mailto:${contact}`}>{contact}</a> to ask about your data or have something corrected.</p></section> : null}

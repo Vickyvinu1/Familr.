@@ -16,6 +16,7 @@ import { useFamilr } from "./familr-provider";
 import { SelectField, TextField } from "./fields";
 import { Loading } from "./loading";
 import { PlaceActions } from "./place-actions";
+import { AskSomeone } from "./share";
 import { PlaceLinks, PlacesCredit } from "./place-links";
 
 const PAGE = 15;
@@ -29,20 +30,24 @@ function Around({ first }: { first: Locality | null }) {
   const { state } = useFamilr();
   const params = useSearchParams();
   const linked = params.get("area");
+  // A suggestion, a question or an invitation opens with its search already made
   const suggested = params.get("q")?.trim().slice(0, 80) ?? "";
+  const kind = SEARCHABLE.find((each) => each === params.get("kind"));
   const [area, setArea] = useState<Locality>(linked && Object.hasOwn(LOCALITIES, linked) ? (linked as Locality) : first ?? FIRST_AREA);
   // Only ever here, in this page’s memory. Leaving the page forgets it.
   const [me, setMe] = useState<Point | null>(null);
   const [locating, setLocating] = useState<"" | "asking" | "refused" | "away">("");
-  const [wish, setWish] = useState<Wish | null>(suggested ? { words: suggested } : null);
+  const [wish, setWish] = useState<Wish | null>(suggested ? { words: suggested } : kind ? { kind } : null);
+  /** One place someone sent, until there’s a search */
+  const [sent, setSent] = useState(params.get("place"));
   const [words, setWords] = useState(suggested);
   const [type, setType] = useState<PlaceType | "">("");
   const [shown, setShown] = useState(PAGE);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(params.get("place"));
   const [places, setPlaces] = useState<Place[] | "failed" | null>(null);
 
   const load = () => { setPlaces(null); loadPlaces().then(setPlaces, () => setPlaces("failed")); };
-  useEffect(() => { if (wish && places === null) load(); }, [places, wish]);
+  useEffect(() => { if ((wish || sent) && places === null) load(); }, [places, sent, wish]);
 
   const centre = me ?? AREA_CENTRES[area];
   const around = useMemo(() => (wish && Array.isArray(places) ? lookAround(places, centre, wish) : null), [centre, places, wish]);
@@ -55,7 +60,14 @@ function Around({ first }: { first: Locality | null }) {
   const list = useMemo(() => others.slice(0, shown), [others, shown]);
   const drawn = useMemo(() => [...list, ...recommended], [list, recommended]);
 
-  const fresh = () => { setType(""); setShown(PAGE); setChosen(null); };
+  /** The place someone sent, or nothing if it has gone */
+  const alone = useMemo(() => {
+    const place = sent && Array.isArray(places) ? places.find(({ id }) => id === sent) : undefined;
+    return place && !place.gone ? [{ ...place, km: 0 }] : [];
+  }, [places, sent]);
+  const one = alone[0];
+
+  const fresh = () => { setSent(null); setType(""); setShown(PAGE); setChosen(null); };
   const ask = (next: Wish) => { fresh(); setWish(next); };
 
   function locate() {
@@ -101,25 +113,34 @@ function Around({ first }: { first: Locality | null }) {
         </div>
         {locating === "refused" ? <p role="alert">We couldn’t get your location. Choose an area instead.</p> : null}
         {locating === "away" ? <p role="alert">You’re outside the part of Bengaluru this map covers. Choose an area instead.</p> : null}
-        <p className="hint" id="near-privacy">What you look for stays on your device. The map’s background comes from OpenFreeMap, which sees the part of the city on your screen. That’s the part around you if you use your location. <Link href="/privacy">How we use your data</Link></p>
+        <p className="hint" id="near-privacy">What you look for stays on your device unless you ask someone about it. The map’s background comes from OpenFreeMap, which sees the part of the city on your screen. That’s the part around you if you use your location. <Link href="/privacy">How we use your data</Link></p>
       </section>
 
-      {wish ? (
+      {sent ? (
+        <>
+          <p className="muted" role="status">{places === null ? "Finding the place…" : one ? `${one.name} is on the map.` : places === "failed" ? "" : "OpenStreetMap no longer lists that place, so it may have closed."}</p>
+          {places === "failed" ? <Failed onRetry={load} /> : null}
+          {one ? (
+            <div className="near">
+              <Picture places={alone} centre={one} me={false} chosen={chosen} onChoose={setChosen} />
+              <div className="near-list"><ul><Row place={one} open={chosen === one.id} onToggle={() => setChosen(chosen === one.id ? null : one.id)} /></ul><PlacesCredit /></div>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {wish && !sent ? (
         <>
           <p className="muted" role="status">
             {places === null ? `Looking for ${what} ${where}…` : around ? (matching.length ? `${what}: ${total} ${around.wide ? `within 7 km ${me ? "of you" : `of ${LOCALITIES[area]}`}, as there are few close by` : where}.` : `OpenStreetMap lists nothing for ${what} ${where}. Try other words or another area.`) : ""}
           </p>
           {places === "failed" ? (
-            <section className="panel" role="alert">
-              <h2>We couldn’t open the list of places</h2>
-              <p>Check your connection. Your saved places are safe.</p>
-              <div className="actions"><button type="button" className="button button-outline" onClick={load}>Try again</button><Link className="button button-quiet" href="/explore">Go to Explore</Link></div>
-            </section>
+            <Failed onRetry={load} />
           ) : null}
           {types.length > 1 ? (
             <div className="near-types"><SelectField label="Show" value={type} options={Object.fromEntries(types.map((each) => [each, PLACE_TYPES[each][1]])) as Record<PlaceType, string>} empty="Everything" onChange={(value) => { setType(value as PlaceType | ""); setShown(PAGE); setChosen(null); }} /></div>
           ) : null}
           {circles.length && Array.isArray(places) && !all.length ? <p className="hint">Nobody in your circles has recommended anything here yet. Open a place and choose “Recommend to a circle” to be the first.</p> : null}
+          {state.member ? <AskSomeone wish={wish} area={me ? null : area} /> : null}
           {drawn.length ? (
             <div className="near">
               <Picture places={drawn} centre={centre} me={me !== null} chosen={chosen} onChoose={setChosen} />
@@ -149,6 +170,16 @@ function Around({ first }: { first: Locality | null }) {
   );
 }
 
+function Failed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <section className="panel" role="alert">
+      <h2>We couldn’t open the list of places</h2>
+      <p>Check your connection. Your saved places are safe.</p>
+      <div className="actions"><button type="button" className="button button-outline" onClick={onRetry}>Try again</button><Link className="button button-quiet" href="/explore">Go to Explore</Link></div>
+    </section>
+  );
+}
+
 /** Where the listed places are. Without it, the list still does everything. */
 function Picture({ places, centre, me, chosen, onChoose }: { places: readonly (Found | Recommended)[]; centre: Point; me: boolean; chosen: string | null; onChoose: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -174,7 +205,7 @@ function Row({ place, open, onToggle }: { place: Found | Recommended; open: bool
   useEffect(() => { if (open) row.current?.scrollIntoView({ block: "nearest" }); }, [open]);
   return (
     <li ref={row}>
-      <h3><button type="button" className="near-row" aria-expanded={open} onClick={onToggle}><span>{place.name}</span><span className="muted">{typeLabel(place)}, {formatKm(place.km)}</span></button></h3>
+      <h3><button type="button" className="near-row" aria-expanded={open} onClick={onToggle}><span>{place.name}</span><span className="muted">{typeLabel(place)}{place.km ? `, ${formatKm(place.km)}` : ""}</span></button></h3>
       {"tips" in place ? place.tips.map((tip) => (
         <p key={`${tip.circleId}-${tip.by?.id ?? "you"}`} className="near-tip"><strong>{tip.by?.name ?? "You"}</strong> in {circle(tip.circleId)}{tip.note ? `: ${tip.note}` : ""}</p>
       )) : null}
