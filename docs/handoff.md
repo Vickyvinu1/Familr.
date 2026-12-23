@@ -168,6 +168,12 @@ Vinayak asked for seven levels of AI help, “all AI enabled”. They are one as
 - **Limit and cost:** all levels share the 20 messages a day. No database change.
 - **Assumptions to confirm:** the demand level helps members who could host, because the request didn’t say who it is for. “Mutual contacts” means people who both said they’d meet again. A day plan leaves 30 minutes between things in one area and an hour between areas. “Money is tight” is read as ₹200.
 
+## One address for the live site, 23 December 2026
+
+- **The live site's address is `familr-live-tru-light.vercel.app`.** `familr-live.vercel.app` served the same site, but a browser keeps a separate sign-in for each address. Vinayak was signed in at the first, followed links to the second and saw the signed-out Home, which looked as if the layout had been removed.
+- **The second address now redirects to the first**, keeping the page and its search. The rule is in `next.config.ts`. Every sign-in so far was made at the first address.
+- **Before moving to another address**, such as a custom domain, add it in Supabase under Authentication, URL Configuration, then change the rule. Everyone has to sign in again there.
+
 ## Suggested first build and acceptance tests
 
 | Increment | Test |
