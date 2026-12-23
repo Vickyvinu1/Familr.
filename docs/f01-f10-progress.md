@@ -2,7 +2,7 @@
 
 Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`, the one this workspace may push to, in place of `feature/familr-first-week`. Not merged and not deployed.
 
-**In short:** all ten are implemented and pass locally. None has been verified on staging, because there is no staging. Public rollout is blocked by the plan’s own rule on sample bookings, and by email delivery nobody has exercised.
+**In short:** all ten are implemented and pass locally. None has been verified on staging, because there is no staging. Public rollout is blocked by the plan’s own rule on sample bookings, and by new-member sign-up, which nobody has tried on the hosted version.
 
 ## Status
 
@@ -15,7 +15,7 @@ Started 23 December 2026 from `d911623`. Branch: `claude/project-thread-hb3hdh`,
 | F05 Onboarding | Yes | Yes | Not verified | Try it with newcomers |
 | F06 Home | Yes | Yes | Not verified | None |
 | F07 Plan details | Yes | Yes | Not verified | Ask hosts of older plans to fill gaps |
-| F08 Sign-in and joining | Yes | Yes | **Email delivery not verified** | Exercise with authorised staging accounts |
+| F08 Sign-in and joining | Yes | Yes | **New-member email and this code not verified** | Sign up on staging with an authorised new address |
 | F09 Measuring | Yes, switched off | Yes | Inactive | Approve retention and consent wording, then switch on |
 | F10 Food | Yes | Yes | Not verified | Record diets, and the missing cuisines, for the real places |
 
@@ -67,7 +67,7 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 
 1. Back up the database. Run `supabase/reports/inventory.sql`, which only reads.
 2. Apply the five migrations in order: `20261223100000`, `…010`, `…020`, `…030`, `…040`. **Database first, then the app.** The version this work started from, `d911623`, works on the new database. Confirm that’s the one online, or repeat the live tests with the one that is. The new app reads columns the old one doesn’t have, so it can’t go first.
-3. Deploy to staging. Check sign-up, redirects, permissions and a real email with authorised accounts.
+3. Deploy to staging. Check sign-up, redirects, permissions and the confirmation email, with an authorised new address.
 4. Deploy the app. Leave measuring off.
 5. Decide on made-up plans. To close them: `update private.switches set is_on = false where name = 'demo_plans_open';`
 
@@ -76,7 +76,7 @@ The skipped one changes a switch shared by the whole database, so it runs on pho
 ## Unresolved
 
 - **Blocks public rollout:** the live version is public and shows made-up people and plans without a label. Vinayak chose to leave them. The switch hides plans only. Communities, posts and buddies need `remove.sql`.
-- **Blocks public rollout:** hosted email delivery is unverified.
+- **Blocks public rollout:** the confirmation email for a brand-new member is untested on the hosted version, and so is this branch’s code. Sign-in for an existing member works there: Vinayak used an emailed code on 23 December 2026, before this work.
 - Real places have a recorded cuisine only for three, and no recorded diet, so a strict diet on the live version finds only places to check first.
 - Hours come from listed sources and nobody has called the venues.
 - Not tested: a real phone, a person using a screen reader, or many people at once.
