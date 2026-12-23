@@ -44,7 +44,7 @@ async function onMap(directions: Direction[]): Promise<{ directions: Direction[]
 }
 
 export function Companion({ ai, start = null }: { ai: AiMode; start?: AskedKind | null }) {
-  const { state, meta } = useFamilr();
+  const { state, actions, meta } = useFamilr();
   const [text, setText] = useState("");
   const [helping, setHelping] = useState<{ kind: AskedKind; words: string } | null>(start ? { kind: start, words: "" } : null);
   const [turns, setTurns] = useState<Turn[]>([]);
