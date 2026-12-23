@@ -108,6 +108,7 @@ export function Circles() {
               </li>
             ))}
           </ul>
+          <Link className="text-link" href="/ask?help=people">Who could I catch up with?</Link>
         </section>
       ) : null}
       {people.length ? <StartCircle people={people} familiar={familiarFaces(state)} /> : null}

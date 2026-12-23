@@ -188,3 +188,97 @@ test("someone in danger gets a number to call, and no suggestions", async ({ pag
   await page.getByRole("button", { name: "Start again" }).click();
   await expect(page.getByRole("heading", { name: "Not sure how to start?" })).toBeVisible();
 });
+
+test("one plain word finds something, and the page goes to the answer", async ({ page }) => {
+  await open(page, "/ask", "What do you feel like doing?");
+  await page.getByLabel("What you’re after").fill("games");
+  await page.getByRole("button", { name: "Suggest something" }).click();
+  const heading = page.getByRole("heading", { name: "You could try" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Board games with the kids" })).toBeInViewport();
+  await expectSound(page);
+  await look(page, "ask-games");
+});
+
+test("the assistant plans a day around what’s already booked", async ({ page }) => {
+  await page.goto("/plans/lake-walk-1");
+  await page.getByRole("button", { name: "Join walk" }).click();
+  await register(page);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Plan a day with me" }).click();
+  await expect(page.getByRole("heading", { name: "Plan a day around what you already have" })).toBeFocused();
+  await page.getByLabel("Which day").selectOption("2027-01-10");
+  await page.getByRole("button", { name: "Plan this day" }).click();
+  await expect(page.getByRole("heading", { name: /^Sunday/ })).toBeFocused();
+  await expect(page.getByText("Already planned.").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Lake loop before the traffic" }).first()).toBeVisible();
+  await expect(page.getByText("Suggested by AI")).toHaveCount(0);
+  await expectSound(page);
+  await look(page, "help-day");
+  await page.getByRole("button", { name: /^Add to my week/ }).first().click();
+  await expect(page.getByText(/^It’s on your week for/)).toBeVisible();
+  await expect(page.getByText("You chose the day, and this is a good time for it").first()).toBeVisible();
+});
+
+test("the assistant helps someone go back, get in touch and adapt", async ({ page }) => {
+  await page.goto("/plans/lake-walk-1");
+  await page.getByRole("button", { name: "Join walk" }).click();
+  await register(page);
+  await demo(page, /^Skip to/);
+  await page.getByRole("checkbox", { name: "Tara" }).check();
+  await page.getByRole("button", { name: /private/i }).click();
+
+  await page.getByRole("link", { name: "Asha, my journey" }).click();
+  await page.getByRole("link", { name: "What’s worth doing again?" }).click();
+  await page.getByRole("button", { name: "Suggest what to repeat" }).click();
+  await expect(page.getByRole("heading", { level: 4, name: "Lake loop before the traffic" })).toBeVisible();
+  await expectSound(page);
+  await look(page, "help-again");
+
+  await page.getByRole("link", { name: "Circles", exact: true }).click();
+  await page.getByRole("link", { name: "Who could I catch up with?" }).click();
+  await page.getByRole("button", { name: "Suggest who to message" }).click();
+  await expect(page.getByRole("heading", { level: 4, name: "Tara" })).toBeVisible();
+  await expectSound(page);
+  await look(page, "help-people");
+  await page.getByRole("link", { name: "Open the message: Tara" }).click();
+  await expect(page.getByLabel("Your message")).toHaveValue(/^Hi Tara\. /);
+  await expect(page.getByText("No messages yet.")).toBeVisible();
+
+  await page.goto("/ask");
+  await page.getByLabel("What you’re after").fill("My routine has changed, I’m moving to Whitefield");
+  await page.getByRole("button", { name: "Suggest something" }).click();
+  await expect(page.getByLabel("What’s different now?")).toHaveValue(/Whitefield/);
+  await page.getByRole("button", { name: "Adapt my routine" }).click();
+  await expect(page.getByText("Area: Whitefield")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 4, name: "The shaded avenue walk" })).toBeVisible();
+  await page.getByRole("button", { name: "Use this from now on" }).click();
+  await expect(page.getByText("Your choices are updated.")).toBeVisible();
+  await expectSound(page);
+  await look(page, "help-change");
+});
+
+test("the assistant shows what people want, and starts the plan", async ({ page }) => {
+  await page.goto("/create");
+  await page.getByRole("link", { name: "Help me choose what to start" }).click();
+  await page.getByRole("button", { name: "Show me what’s wanted" }).click();
+  await expect(page.getByText(/^4 people asked for it\. Nobody has planned one\./)).toBeVisible();
+  await expectSound(page);
+  await look(page, "help-start");
+  await page.getByRole("link", { name: /^Start this plan: Familiar food in Indiranagar/ }).click();
+  await expect(page.getByLabel("Activity")).toHaveValue("food");
+  await expect(page.getByLabel("Area")).toHaveValue("indiranagar");
+  await page.goto("/ask");
+  await expect(page.getByRole("button", { name: "Plan a day for me" })).toBeVisible();
+  await expectSound(page);
+  await look(page, "ask-start");
+});
+
+test("a spending limit in plain words is kept", async ({ page }) => {
+  await open(page, "/ask", "What do you feel like doing?");
+  await page.getByLabel("What you’re after").fill("Find something peaceful under ₹300");
+  await page.getByRole("button", { name: "Suggest something" }).click();
+  await expect(page.getByText("Everything here that lists a price is ₹300 or less.")).toBeVisible();
+  await expectSound(page);
+});

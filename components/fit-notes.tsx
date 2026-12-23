@@ -4,9 +4,11 @@ import { useState } from "react";
 import { explainFit, goodForLine, lookingFor } from "@/lib/domain/fit";
 import type { Outing, Plan } from "@/lib/domain/types";
 import type { Explanation } from "@/lib/ai/explain";
+import type { GeminiMode } from "@/lib/ai/gemini";
 import { useFamilr } from "./familr-provider";
+import { WhyMe } from "./help";
 
-export function FitNotes({ item, aiEnabled }: { item: Plan | Outing; aiEnabled: boolean }) {
+export function FitNotes({ item, aiEnabled, ai }: { item: Plan | Outing; aiEnabled: boolean; ai: GeminiMode }) {
   const { state } = useFamilr();
   const looking = lookingFor(state);
   const { suits, consider } = explainFit(state, looking, item);
@@ -22,6 +24,7 @@ export function FitNotes({ item, aiEnabled }: { item: Plan | Outing; aiEnabled: 
         <p>{goodForLine(item)} Choose an area, company or budget on Explore to see how it fits you.</p>
       )}
       {aiEnabled ? <AiExplanation key={`${item.id}-${JSON.stringify(looking)}`} planId={item.id} /> : null}
+      <WhyMe key={item.id} item={item} ai={ai} />
     </section>
   );
 }

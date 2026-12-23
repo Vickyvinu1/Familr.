@@ -408,6 +408,16 @@ i[data-mark="maybe"] { background: linear-gradient(90deg, var(--terracotta) 50%,
 .links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 progress { width: 100%; max-width: 20rem; height: 0.75rem; accent-color: var(--primary); }
 
+/* Help with something bigger */
+.help, .help-answer { display: grid; gap: 1rem; width: 100%; }
+.help h4 { font: 600 1.125rem/1.35 var(--font-body); }
+.help h4 a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.day-plan { display: grid; gap: 1.5rem; }
+.day-plan > li { display: grid; gap: 0.25rem 1.25rem; padding-left: 1rem; border-left: 3px solid var(--selected); }
+.day-plan > li > div { display: grid; gap: 0.5rem; justify-items: start; }
+.day-time { font-weight: 600; }
+@media (min-width: 768px) { .day-plan > li { grid-template-columns: 8rem minmax(0, 1fr); } }
+
 /* Talk it through */
 .said { display: grid; justify-items: end; gap: 0.5rem; width: 100%; }
 .said li { max-width: 85%; padding: 0.5rem 1rem; border-radius: var(--radius-card); background: var(--subtle); overflow-wrap: anywhere; }

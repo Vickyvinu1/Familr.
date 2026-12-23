@@ -125,6 +125,9 @@ The second step of the same request. “Talk it through” now uses Gemini inste
 - **`GEMINI_MODE` says which account is in use.** Vinayak chose the free account for testing and the paid one before launch. On the free one Google may read what is sent, so the page says to use made-up details. `test` belongs on staging only. A key alone switches nothing on.
 - **What is sent:** what the member typed, with emails and phone numbers removed, the list of what’s on familr, and the notes they agreed to. No name, location, saved places, recommendations, food choices or connections. A circle’s own plans are left out of the list.
 - **Release order:** `20261223140000_tastes.sql` before the app, for the same reason as above.
+## Matching plain words, 23 December 2026
+
+Vinayak typed “games” on “What do you feel like doing?” and saw nothing. Two causes: only “board game” was recognised, and the answer opened below the screen. “Talk it through” now also looks for someone’s own words in titles and descriptions, shows a weekly plan once, and moves to the answer. It still isn’t AI.
 
 ## Suggested first build and acceptance tests
 

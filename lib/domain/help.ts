@@ -5,7 +5,7 @@ import { canGo, dayStatus, nextOpenDay } from "./opening";
 import { ahead } from "./progress";
 import { repeatHref } from "./repeat";
 import { allPlans, attendedPlans, connections, findOuting, isPast, peopleAt, seatsLeft } from "./selectors";
-import { addDays, formatDate, formatRange, formatShortDate, minutesBetween, nextWeekday, weekdayOf } from "./time";
+import { addDays, formatDate, formatRange, formatShortDate, nextWeekday, weekdayOf } from "./time";
 import {
   AVAILABILITY, BUDGETS, COMPANY, INTERESTS, LOCALITIES,
   type Command, type DemandEntry, type Interest, type Locality, type Outing, type Plan, type Preferences, type State,
@@ -45,8 +45,8 @@ export type Brief = {
   empty: string;
   reply: string;
 };
-export type Pick = { id: string; why: string; weigh: string; draft: string | null };
-export type Help = { reply: string; picks: Pick[]; changes: Changes };
+export type Choice = { id: string; why: string; weigh: string; draft: string | null };
+export type Help = { reply: string; picks: Choice[]; changes: Changes };
 
 const MOST_OPTIONS = 40;
 export const MOST_PICKS = 3;
@@ -234,7 +234,7 @@ export function againBrief(state: State): Brief {
         } satisfies Option,
       }];
     }),
-  ].filter(({ title }) => !coming.has(title)).sort((a, b) => b.dates.length + b.signs - a.dates.length - a.signs || b.dates[0]!.localeCompare(a.dates[0]!));
+  ].filter(({ title }) => !coming.has(title)).sort((a, b) => 2 * b.dates.length + b.signs - 2 * a.dates.length - a.signs || b.dates[0]!.localeCompare(a.dates[0]!));
   return {
     kind: "again",
     about: [choicesText(state.preferences), `Today is ${formatDate(state.today)}.`],

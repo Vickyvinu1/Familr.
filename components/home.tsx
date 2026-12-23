@@ -164,6 +164,7 @@ export function Home() {
       <div className="links">
         <Link href={exploreHref(state.preferences)}>See everything on Explore</Link>
         <Link href="/ask">Not sure? Talk it through</Link>
+        <Link href="/ask?help=day">Plan a day with me</Link>
         <Link href="/nearby">See what’s around on a map</Link>
         <Link href="/">Change what you’re looking for</Link>
         {member && !state.myPlaces.length ? <Link href="/places">Your places</Link> : null}

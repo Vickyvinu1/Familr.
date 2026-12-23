@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { dropDraft, readDraft } from "@/lib/drafts";
 import { openThreads } from "@/lib/domain/social";
 import { useFamilr } from "./familr-provider";
 import { WordsField } from "./fields";
@@ -13,7 +14,7 @@ const LOOK_AGAIN_MS = 10_000;
 
 export function Talk({ threadKey }: { threadKey: string }) {
   const { state, actions, meta } = useFamilr();
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(() => readDraft(threadKey));
   const end = useRef<HTMLDivElement>(null);
   const thread = openThreads(state).find(({ key }) => key === threadKey);
   const messages = state.social.messages[threadKey] ?? [];
@@ -66,7 +67,7 @@ export function Talk({ threadKey }: { threadKey: string }) {
         className="stack"
         onSubmit={(event) => {
           event.preventDefault();
-          actions.run({ type: "say", key: threadKey, body }, { onDone: () => setBody("") });
+          actions.run({ type: "say", key: threadKey, body }, { onDone: () => { setBody(""); dropDraft(threadKey); } });
         }}
       >
         <WordsField label="Your message" value={body} max={1000} rows={3} onValue={setBody} />

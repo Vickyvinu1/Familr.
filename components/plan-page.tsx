@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
+import type { GeminiMode } from "@/lib/ai/gemini";
 import { levelText, LEVELS } from "@/lib/domain/details";
 import { DIETS, foodFacts, tagsOf, type Diet } from "@/lib/domain/food";
 import { CHECK_HOURS, dayStatus, dayText, nextOpenDay, openDays } from "@/lib/domain/opening";
@@ -25,7 +26,7 @@ import { Scene } from "./scene";
 import { SaveButton } from "./save-button";
 import { StageChoices } from "./stage-choices";
 
-export function PlanPage({ id, aiEnabled }: { id: string; aiEnabled: boolean }) {
+export function PlanPage({ id, aiEnabled, ai }: { id: string; aiEnabled: boolean; ai: GeminiMode }) {
   const { state, actions, meta } = useFamilr();
   const plan = findPlan(state, id);
   const outing = findOuting(state, id);
@@ -34,8 +35,8 @@ export function PlanPage({ id, aiEnabled }: { id: string; aiEnabled: boolean }) 
   useEffect(() => {
     if (meta.ready && interest) track("detail_viewed", { surface: "plan", category: interest, plan: id });
   }, [id, interest, meta.ready, track]);
-  if (plan) return <PlanDetail plan={plan} aiEnabled={aiEnabled} />;
-  if (outing) return <OutingDetail outing={outing} aiEnabled={aiEnabled} />;
+  if (plan) return <PlanDetail plan={plan} aiEnabled={aiEnabled} ai={ai} />;
+  if (outing) return <OutingDetail outing={outing} aiEnabled={aiEnabled} ai={ai} />;
   if (!meta.ready) return <Loading />;
   return (
     <div className="page narrow">
@@ -48,7 +49,7 @@ export function PlanPage({ id, aiEnabled }: { id: string; aiEnabled: boolean }) 
 
 const KIND: Record<Plan["format"], string> = { "open-plan": "Open plan", community: "Community activity", paid: "Paid experience" };
 
-function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
+function PlanDetail({ plan, aiEnabled, ai }: { plan: Plan; aiEnabled: boolean; ai: GeminiMode }) {
   const { state, actions } = useFamilr();
   const past = isPast(state, plan);
   const going = plan.stages.some((stage) => ["confirmed", "attended"].includes(state.stages[stage.id] ?? ""));
@@ -109,7 +110,7 @@ function PlanDetail({ plan, aiEnabled }: { plan: Plan; aiEnabled: boolean }) {
       </div>
 
       <div className="detail-info">
-        {past || mine || plan.cancelled ? null : <FitNotes item={plan} aiEnabled={aiEnabled} />}
+        {past || mine || plan.cancelled ? null : <FitNotes item={plan} aiEnabled={aiEnabled} ai={ai} />}
         {past ? null : (
           <section>
             <h2>Before you go</h2>
@@ -159,7 +160,7 @@ function People({ plan, going }: { plan: Plan; going: boolean }) {
   );
 }
 
-function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolean }) {
+function OutingDetail({ outing, aiEnabled, ai }: { outing: Outing; aiEnabled: boolean; ai: GeminiMode }) {
   const { state, actions } = useFamilr();
   const visits = state.visits[outing.id] ?? [];
   const today = visits.includes(state.today);
@@ -191,7 +192,7 @@ function OutingDetail({ outing, aiEnabled }: { outing: Outing; aiEnabled: boolea
         <PlanOuting outing={outing} />
       </section>
       <div className="detail-info">
-        <FitNotes item={outing} aiEnabled={aiEnabled} />
+        <FitNotes item={outing} aiEnabled={aiEnabled} ai={ai} />
         <section>
           <h2>Before you go</h2>
           <dl className="facts">
