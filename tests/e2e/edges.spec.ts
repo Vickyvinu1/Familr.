@@ -111,3 +111,12 @@ test("Join with nothing chosen asks for a choice, not a name", async ({ page }) 
   await expect(page.getByText("Choose at least one part to join.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("the live site's second address leads to the one people sign in at", async ({ request }) => {
+  const from = (host: string, path: string) => request.get(path, { headers: { host }, maxRedirects: 0 });
+  const moved = await from("familr-live.vercel.app", "/explore?interest=badminton");
+  expect(moved.status()).toBe(307);
+  expect(moved.headers().location).toBe("https://familr-live-tru-light.vercel.app/explore?interest=badminton");
+  expect((await from("familr-live.vercel.app", "/")).headers().location).toMatch(/^https:\/\/familr-live-tru-light\.vercel\.app\/?$/);
+  for (const host of ["familr-live-tru-light.vercel.app", "familr-staging-tru-light.vercel.app"]) expect((await from(host, "/home")).status()).toBe(200);
+});
