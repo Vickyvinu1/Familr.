@@ -4,14 +4,18 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AiMode } from "@/lib/ai/openai";
 import { advise, candidates, needsHelp, type Advice, type Direction, type Turn } from "@/lib/domain/companion";
+import { formatRupees } from "@/lib/domain/fit";
+import { spendLimit } from "@/lib/domain/limits";
 import { lookAround } from "@/lib/domain/nearby";
 import { AREA_CENTRES, FIRST_AREA } from "@/lib/domain/places";
 import { LOCALITIES } from "@/lib/domain/types";
+import { helpFor } from "@/lib/domain/help";
 import { getClient } from "@/lib/live/client";
 import { loadPlaces } from "@/lib/maps/places";
 import type { SceneName } from "@/lib/scenes";
 import { useFamilr } from "./familr-provider";
 import { WordsField } from "./fields";
+import { HELP, HelpForm, type AskedKind } from "./help";
 import { Loading } from "./loading";
 import { PageHead, Scene } from "./scene";
 
@@ -39,9 +43,10 @@ async function onMap(directions: Direction[]): Promise<{ directions: Direction[]
   return { directions: real, counts };
 }
 
-export function Companion({ ai }: { ai: AiMode }) {
-  const { state, actions, meta } = useFamilr();
+export function Companion({ ai, start = null }: { ai: AiMode; start?: AskedKind | null }) {
+  const { state, meta } = useFamilr();
   const [text, setText] = useState("");
+  const [helping, setHelping] = useState<{ kind: AskedKind; words: string } | null>(start ? { kind: start, words: "" } : null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [answer, setAnswer] = useState<(Advice & { ai: boolean; counts?: Record<string, string> }) | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,10 +58,21 @@ export function Companion({ ai }: { ai: AiMode }) {
     heading.current?.scrollIntoView({ block: "start" });
   }, [answer, busy]);
   if (!meta.ready) return <Loading />;
-  const list = candidates(state);
+  const said = turns.filter(({ from }) => from === "member").map((turn) => turn.text).join(". ");
+  const limit = spendLimit(said);
+  const list = candidates(state, said);
   const mode = meta.live && state.member ? ai : "off";
   const canSignIn = meta.live && !state.member && ai === "on";
   const talking = turns.length > 0;
+  if (helping) {
+    return (
+      <div className="page narrow">
+        <PageHead scene="ask" title="What do you feel like doing?"><p className="lede">Say it in your own words. You’ll get a few things that are really here, and you decide.</p></PageHead>
+        <HelpForm key={helping.kind} kind={helping.kind} words={helping.words} ai={ai} onBack={() => setHelping(null)} />
+        <Tastes />
+      </div>
+    );
+  }
 
   async function ask(next: Turn[]) {
     setTurns(next);
@@ -71,7 +87,7 @@ export function Companion({ ai }: { ai: AiMode }) {
       const response = await fetch("/api/companion", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ turns: next, tastes: state.tastes, candidates: list.slice(0, 60).map(({ id, title, facts }) => ({ id, title, facts: facts.slice(0, 600) })) }),
+        body: JSON.stringify({ turns: next, tastes: state.tastes, candidates: candidates(state, said).slice(0, 60).map(({ id, title, facts }) => ({ id, title, facts: facts.slice(0, 600) })) }),
       });
       if (!response.ok) throw new Error();
       const advice: Advice = await response.json();
@@ -87,6 +103,8 @@ export function Companion({ ai }: { ai: AiMode }) {
   /** A new wish starts afresh. Words typed under a question answer it. */
   const say = (words: string) => {
     if (!words.trim() || busy) return;
+    const kind = talking || needsHelp(words) ? null : helpFor(words);
+    if (kind) { setText(""); return setHelping({ kind, words: words.trim() }); }
     void ask(answer?.question ? [...turns, { from: "familr", text: answer.question.text }, { from: "member", text: words.trim() }] : [{ from: "member", text: words.trim() }]);
   };
   const restart = () => { setTurns([]); setAnswer(null); setText(""); };
@@ -123,6 +141,7 @@ export function Companion({ ai }: { ai: AiMode }) {
             ) : null}
             <ul className="cards">{answer.directions.map((each) => <Way key={each.id ?? each.search} way={each} href={list.find(({ id }) => id === each.id)?.href} count={each.search ? answer.counts?.[each.search] : undefined} facts={answer.ai ? list.find(({ id }) => id === each.id)?.facts : undefined} />)}</ul>
             {!answer.ai && mode !== "off" && !needsHelp(turns.map((turn) => turn.text).join(". ")) ? <p className="hint">The AI isn’t answering right now, so this matches your words to what’s on familr.</p> : null}
+            {limit !== null && answer.directions.length ? <p className="hint">Everything here that lists a price is {limit ? `${formatRupees(limit)} or less` : "free"}.{answer.directions.some(({ search }) => search) ? " The map doesn’t know prices, so check those first." : ""}</p> : null}
             {answer.ai && answer.taste ? <Remember key={answer.taste} note={answer.taste} /> : null}
             {answer.ai && answer.directions.length ? <p className="hint">Suggested by AI. Check the details on each page before you go.</p> : null}
           </>
@@ -133,6 +152,12 @@ export function Companion({ ai }: { ai: AiMode }) {
           </>
         ) : null}
       </section>
+      {talking ? null : (
+        <section>
+          <h2>Or let me help with something bigger</h2>
+          <ul className="tiles">{(Object.keys(HELP) as AskedKind[]).map((kind) => <li key={kind}><button type="button" className="tile" onClick={() => setHelping({ kind, words: "" })}><Scene name={HELP[kind].scene} sizes="(min-width: 768px) 16rem, 50vw" /><span>{HELP[kind].tile}</span></button></li>)}</ul>
+        </section>
+      )}
       <Tastes />
     </div>
   );
